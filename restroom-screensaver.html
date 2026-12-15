@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>上廁所・暫離｜工位螢幕保護程式</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --bg-accent: #1a1d24;
+      --fg: #ffd400;
+      --fg-sub: #fff3b0;
+      --badge-bg: #ffd400;
+      --badge-fg: #111318;
+      --border: rgba(255, 212, 0, 0.28);
+      --panel-bg: rgba(18, 20, 26, 0.88);
+      --panel-text: #f3f4f6;
+      --muted: #9ca3af;
+      --pulse: #ffd400;
+    }
+
+    [data-theme="blue"] {
+      --bg: #071426;
+      --bg-accent: #0d2240;
+      --fg: #ffffff;
+      --fg-sub: #93c5fd;
+      --badge-bg: #38bdf8;
+      --badge-fg: #061325;
+      --border: rgba(56, 189, 248, 0.35);
+      --panel-bg: rgba(7, 20, 38, 0.9);
+      --panel-text: #f8fafc;
+      --muted: #94a3b8;
+      --pulse: #38bdf8;
+    }
+
+    [data-theme="green"] {
+      --bg: #07130d;
+      --bg-accent: #0e2418;
+      --fg: #34d399;
+      --fg-sub: #a7f3d0;
+      --badge-bg: #34d399;
+      --badge-fg: #052e16;
+      --border: rgba(52, 211, 153, 0.32);
+      --panel-bg: rgba(7, 19, 13, 0.9);
+      --panel-text: #ecfdf5;
+      --muted: #86efac;
+      --pulse: #34d399;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-accent: #e2e8f0;
+      --fg: #0f172a;
+      --fg-sub: #334155;
+      --badge-bg: #ef4444;
+      --badge-fg: #ffffff;
+      --border: rgba(15, 23, 42, 0.16);
+      --panel-bg: rgba(255, 255, 255, 0.92);
+      --panel-text: #0f172a;
+      --muted: #475569;
+      --pulse: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--fg);
+      user-select: none;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(1rem, 4vw, 3rem);
+      background:
+        radial-gradient(circle at 50% 42%, var(--bg-accent) 0%, var(--bg) 72%);
+      cursor: pointer;
+    }
+
+    .stage.controls-hidden {
+      cursor: none;
+    }
+
+    /* Subtle animated corner frame for high visibility */
+    .frame-glow {
+      position: absolute;
+      inset: clamp(0.75rem, 2vw, 1.75rem);
+      border: 3px solid var(--border);
+      border-radius: 28px;
+      pointer-events: none;
+      transition: border-color 0.3s ease;
+    }
+
+    .content-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      max-width: 92vw;
+      gap: clamp(0.75rem, 2.2vh, 1.75rem);
+      will-change: transform;
+    }
+
+    .content-wrap.drift {
+      animation: burnInDrift 28s ease-in-out infinite alternate;
+    }
+
+    @keyframes burnInDrift {
+      0%   { transform: translate(0px, 0px); }
+      25%  { transform: translate(14px, -10px); }
+      50%  { transform: translate(-12px, 10px); }
+      75%  { transform: translate(10px, 12px); }
+      100% { transform: translate(-14px, -8px); }
+    }
+
+    .top-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: clamp(0.45rem, 1.2vh, 0.75rem) clamp(1.1rem, 2.5vw, 1.9rem);
+      border-radius: 999px;
+      background-color: var(--badge-bg);
+      color: var(--badge-fg);
+      font-weight: 900;
+      font-size: clamp(1.15rem, 3vw, 2.25rem);
+      letter-spacing: 0.14em;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .pulse-dot {
+      width: clamp(0.65rem, 1.3vw, 1rem);
+      height: clamp(0.65rem, 1.3vw, 1rem);
+      border-radius: 50%;
+      background-color: var(--badge-fg);
+      animation: pulseBeat 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulseBeat {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50%      { transform: scale(1.38); opacity: 0.55; }
+    }
+
+    .hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: clamp(0.75rem, 2.5vw, 2rem);
+    }
+
+    .hero-icon {
+      width: clamp(4.2rem, 11vw, 9.5rem);
+      height: clamp(4.2rem, 11vw, 9.5rem);
+      flex-shrink: 0;
+      color: var(--fg);
+      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.35));
+    }
+
+    .main-title {
+      font-size: clamp(4.2rem, 15.5vw, 13.5rem);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: 0.06em;
+      color: var(--fg);
+      text-shadow: 0 10px 36px rgba(0, 0, 0, 0.35);
+      word-break: keep-all;
+    }
+
+    .sub-title {
+      font-size: clamp(1.35rem, 3.6vw, 3rem);
+      font-weight: 700;
+      color: var(--fg-sub);
+      letter-spacing: 0.08em;
+      opacity: 0.95;
+    }
+
+    .timer-strip {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem 1.5rem;
+      margin-top: 0.25rem;
+      padding: 0.55rem 1.35rem;
+      border-radius: 16px;
+      border: 1.5px solid var(--border);
+      background: rgba(0, 0, 0, 0.16);
+      font-size: clamp(0.95rem, 1.8vw, 1.35rem);
+      font-weight: 600;
+      color: var(--fg-sub);
+      font-variant-numeric: tabular-nums;
+    }
+
+    [data-theme="light"] .timer-strip {
+      background: rgba(15, 23, 42, 0.06);
+    }
+
+    .click-hint {
+      position: absolute;
+      top: clamp(1.25rem, 3vh, 2.25rem);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0.45rem 1rem;
+      border-radius: 999px;
+      background: var(--panel-bg);
+      color: var(--panel-text);
+      border: 1px solid var(--border);
+      font-size: 0.875rem;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .stage.controls-hidden .click-hint,
+    .stage.controls-hidden .control-dock {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(10px);
+    }
+
+    .stage.controls-hidden .click-hint {
+      transform: translateX(-50%) translateY(-10px);
+    }
+
+    /* Bottom Floating Control Dock */
+    .control-dock {
+      position: absolute;
+      bottom: clamp(1rem, 3vh, 2rem);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+      max-width: min(94vw, 760px);
+      padding: 0.65rem 0.85rem;
+      border-radius: 20px;
+      background: var(--panel-bg);
+      color: var(--panel-text);
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(14px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      z-index: 20;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.5rem 0.85rem;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--panel-text);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.12s ease, border-color 0.18s ease;
+      white-space: nowrap;
+    }
+
+    [data-theme="light"] .btn {
+      border-color: rgba(15, 23, 42, 0.14);
+      background: rgba(15, 23, 42, 0.06);
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    [data-theme="light"] .btn:hover {
+      background: rgba(15, 23, 42, 0.12);
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn.primary {
+      background: var(--badge-bg);
+      color: var(--badge-fg);
+      border-color: transparent;
+      font-weight: 800;
+    }
+
+    .btn.primary:hover {
+      filter: brightness(1.07);
+      background: var(--badge-bg);
+    }
+
+    .btn.active {
+      border-color: var(--badge-bg);
+      box-shadow: inset 0 0 0 1px var(--badge-bg);
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 0 0.15rem;
+    }
+
+    [data-theme="light"] .divider {
+      background: rgba(15, 23, 42, 0.15);
+    }
+
+    .theme-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      display: inline-block;
+    }
+
+    /* Custom text modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: #181b22;
+      color: #f9fafb;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 1.5rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .modal-card h2 {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .field-group label {
+      font-size: 0.82rem;
+      color: #9ca3af;
+      font-weight: 600;
+    }
+
+    .field-group input {
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: #0f1115;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 1rem;
+    }
+
+    .field-group input:focus {
+      outline: none;
+      border-color: #ffd400;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+      margin-top: 0.25rem;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 4.2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(17, 24, 39, 0.94);
+      color: #ffffff;
+      padding: 0.55rem 1.1rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 60;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 640px) {
+      .divider {
+        display: none;
+      }
+      .control-dock {
+        padding: 0.55rem;
+        gap: 0.4rem;
+      }
+      .btn {
+        padding: 0.45rem 0.7rem;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="stage" title="點擊畫面切換全螢幕">
+    <div class="frame-glow" aria-hidden="true"></div>
+
+    <div class="click-hint" id="clickHint">點擊畫面任意處即可進入 / 退出全螢幕（按 Esc 退出）</div>
+
+    <div class="content-wrap drift" id="contentWrap">
+      <div class="top-pill">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="badgeText">暫離中</span>
+      </div>
+
+      <div class="hero-row">
+        <svg class="hero-icon" id="heroIcon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <!-- Clean Restroom / Away Icon -->
+          <circle cx="21" cy="14" r="5" fill="currentColor" />
+          <path d="M14 23C14 21.3431 15.3431 20 17 20H25C26.6569 20 28 21.3431 28 23V37H25V53H17V37H14V23Z" fill="currentColor" />
+          <circle cx="43" cy="14" r="5" fill="currentColor" />
+          <path d="M36.5 22.5C37 20.8 38.4 20 40 20H46C47.6 20 49 20.8 49.5 22.5L53 38H47V53H39V38H33L36.5 22.5Z" fill="currentColor" />
+          <rect x="30.5" y="10" width="3" height="44" rx="1.5" fill="currentColor" opacity="0.45" />
+        </svg>
+        <h1 class="main-title" id="mainTitle">上廁所</h1>
+      </div>
+
+      <p class="sub-title" id="subTitle">馬上回來，有事請稍候或傳訊息給我</p>
+
+      <div class="timer-strip" id="timerStrip">
+        <span id="leaveTimeText">離開時間：--:--</span>
+        <span>•</span>
+        <span id="elapsedText">已暫離 00:00</span>
+      </div>
+    </div>
+
+    <nav class="control-dock" id="controlDock" aria-label="螢幕保護控制列">
+      <button type="button" class="btn primary" id="fullscreenBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <span id="fullscreenLabel">全螢幕顯示</span>
+      </button>
+      <button type="button" class="btn" id="dualScreenBtn" title="在第二個螢幕開啟同步大字視窗">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="9" height="12" rx="1.5"/><rect x="13" y="4" width="9" height="12" rx="1.5"/><path d="M5 20h14"/></svg>
+        <span id="dualScreenLabel">雙螢幕延伸</span>
+      </button>
+
+      <div class="divider"></div>
+
+      <button type="button" class="btn preset-btn active" data-preset="restroom">🚻 上廁所</button>
+      <button type="button" class="btn preset-btn" data-preset="water">☕ 裝水 / 咖啡</button>
+      <button type="button" class="btn preset-btn" data-preset="meeting">📞 講電話 / 開會</button>
+      <button type="button" class="btn" id="customBtn">✏️ 自訂</button>
+
+      <div class="divider"></div>
+
+      <button type="button" class="btn" id="themeBtn" title="切換高對比配色">
+        <span class="theme-dot" id="themeDot" style="background:#ffd400;"></span>
+        <span>配色</span>
+      </button>
+      <button type="button" class="btn active" id="driftBtn" title="開啟或關閉防螢幕烙印微幅移動">防烙印</button>
+      <button type="button" class="btn" id="resetTimerBtn" title="重設離開計時">重設計時</button>
+    </nav>
+  </main>
+
+  <div class="modal-backdrop" id="customModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <h2 id="modalTitle">自訂暫離大字內容</h2>
+      <div class="field-group">
+        <label for="inputBadge">上方標籤</label>
+        <input id="inputBadge" type="text" maxlength="16" placeholder="例如：暫離中" />
+      </div>
+      <div class="field-group">
+        <label for="inputMain">超大主標題</label>
+        <input id="inputMain" type="text" maxlength="14" placeholder="例如：上廁所" />
+      </div>
+      <div class="field-group">
+        <label for="inputSub">下方補充說明</label>
+        <input id="inputSub" type="text" maxlength="40" placeholder="例如：馬上回來，有事請傳訊息" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="cancelModalBtn">取消</button>
+        <button type="button" class="btn primary" id="saveModalBtn">套用顯示</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="dualGuideModal" role="dialog" aria-modal="true" aria-labelledby="dualGuideTitle">
+    <div class="modal-card">
+      <h2 id="dualGuideTitle">雙螢幕延伸顯示說明</h2>
+      <p style="font-size:0.92rem; line-height:1.6; color:#d1d5db;">
+        目前預覽環境限制自動彈出第二個視窗。若要在公司雙螢幕同步顯示：
+      </p>
+      <ol style="font-size:0.9rem; line-height:1.65; color:#e5e7eb; padding-left:1.25rem; display:flex; flex-direction:column; gap:0.35rem;">
+        <li>將此網頁檔案下載／另存到電腦桌面（<code>.html</code>）。</li>
+        <li>用 Chrome 或 Edge 開啟檔案後，點擊下方<strong>「雙螢幕延伸」</strong>按鈕，即可自動把同步視窗開到第二個螢幕。</li>
+        <li>在兩個螢幕上各點一下畫面（或按 <code>F11</code>）即可雙螢幕同時全螢幕，文字與計時會即時同步。</li>
+      </ol>
+      <div class="modal-actions">
+        <button type="button" class="btn primary" id="closeDualGuideBtn">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const PRESETS = {
+        restroom: {
+          badge: "暫離中",
+          main: "上廁所",
+          sub: "馬上回來，有事請稍候或傳訊息給我",
+          icon: "restroom"
+        },
+        water: {
+          badge: "暫離中",
+          main: "去裝水",
+          sub: "喝口水馬上回工位",
+          icon: "cup"
+        },
+        meeting: {
+          badge: "暫離中",
+          main: "講電話 / 開會",
+          sub: "暫時離開座位，急事請傳訊息",
+          icon: "phone"
+        }
+      };
+
+      const ICONS = {
+        restroom: `
+          <circle cx="21" cy="14" r="5" fill="currentColor" />
+          <path d="M14 23C14 21.3431 15.3431 20 17 20H25C26.6569 20 28 21.3431 28 23V37H25V53H17V37H14V23Z" fill="currentColor" />
+          <circle cx="43" cy="14" r="5" fill="currentColor" />
+          <path d="M36.5 22.5C37 20.8 38.4 20 40 20H46C47.6 20 49 20.8 49.5 22.5L53 38H47V53H39V38H33L36.5 22.5Z" fill="currentColor" />
+          <rect x="30.5" y="10" width="3" height="44" rx="1.5" fill="currentColor" opacity="0.45" />
+        `,
+        cup: `
+          <path d="M14 22H44V39C44 46.732 37.732 53 30 53H28C20.268 53 14 46.732 14 39V22Z" fill="currentColor" />
+          <path d="M44 26H49C52.3137 26 55 28.6863 55 32V35C55 38.3137 52.3137 41 49 41H44" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
+          <path d="M23 11C23 11 20 14 23 17M31 9C31 9 28 13 31 17M39 11C39 11 36 14 39 17" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" />
+        `,
+        phone: `
+          <path d="M19.5 12.5C21.2 10.8 23.9 10.9 25.5 12.7L29.2 16.9C30.6 18.5 30.5 20.9 29 22.4L26.3 25.1C28.1 29.1 31.3 32.3 35.3 34.1L38 31.4C39.5 29.9 41.9 29.8 43.5 31.2L47.7 34.9C49.5 36.5 49.6 39.2 47.9 40.9L44.6 44.2C41.8 47 37.6 47.9 33.9 46.4C24.9 42.7 17.7 35.5 14 26.5C12.5 22.8 13.4 18.6 16.2 15.8L19.5 12.5Z" fill="currentColor" />
+        `
+      };
+
+      const THEMES = [
+        { id: "yellow", name: "醒目黃黑", dot: "#ffd400" },
+        { id: "blue", name: "深海藍白", dot: "#38bdf8" },
+        { id: "green", name: "霓虹綠黑", dot: "#34d399" },
+        { id: "light", name: "明亮白紅", dot: "#ef4444" }
+      ];
+
+      const stage = document.getElementById("stage");
+      const contentWrap = document.getElementById("contentWrap");
+      const badgeText = document.getElementById("badgeText");
+      const mainTitle = document.getElementById("mainTitle");
+      const subTitle = document.getElementById("subTitle");
+      const heroIcon = document.getElementById("heroIcon");
+      const leaveTimeText = document.getElementById("leaveTimeText");
+      const elapsedText = document.getElementById("elapsedText");
+      const controlDock = document.getElementById("controlDock");
+      const fullscreenBtn = document.getElementById("fullscreenBtn");
+      const fullscreenLabel = document.getElementById("fullscreenLabel");
+      const dualScreenBtn = document.getElementById("dualScreenBtn");
+      const dualScreenLabel = document.getElementById("dualScreenLabel");
+      const dualGuideModal = document.getElementById("dualGuideModal");
+      const closeDualGuideBtn = document.getElementById("closeDualGuideBtn");
+      const clickHint = document.getElementById("clickHint");
+      const themeBtn = document.getElementById("themeBtn");
+      const themeDot = document.getElementById("themeDot");
+      const driftBtn = document.getElementById("driftBtn");
+      const resetTimerBtn = document.getElementById("resetTimerBtn");
+      const customBtn = document.getElementById("customBtn");
+      const customModal = document.getElementById("customModal");
+      const inputBadge = document.getElementById("inputBadge");
+      const inputMain = document.getElementById("inputMain");
+      const inputSub = document.getElementById("inputSub");
+      const cancelModalBtn = document.getElementById("cancelModalBtn");
+      const saveModalBtn = document.getElementById("saveModalBtn");
+      const toastEl = document.getElementById("toast");
+      const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
+
+      let state = {
+        preset: "restroom",
+        badge: PRESETS.restroom.badge,
+        main: PRESETS.restroom.main,
+        sub: PRESETS.restroom.sub,
+        icon: PRESETS.restroom.icon,
+        themeIndex: 0,
+        drift: true,
+        startTime: Date.now()
+      };
+
+      let hideControlsTimer = null;
+      let wakeLock = null;
+      let toastTimer = null;
+      let secondaryWin = null;
+      let syncChannel = null;
+      try {
+        if ("BroadcastChannel" in window) {
+          syncChannel = new BroadcastChannel("away_screensaver_sync");
+        }
+      } catch (_) {}
+
+      function broadcastState() {
+        const payload = { type: "AWAY_SYNC", state: Object.assign({}, state) };
+        try {
+          if (syncChannel) syncChannel.postMessage(payload);
+        } catch (_) {}
+        try {
+          if (secondaryWin && !secondaryWin.closed) {
+            secondaryWin.postMessage(payload, "*");
+          }
+        } catch (_) {}
+        try {
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage(payload, "*");
+          }
+        } catch (_) {}
+      }
+
+      function applyIncomingState(incoming) {
+        if (!incoming) return;
+        state = Object.assign({}, state, incoming);
+        applyTheme();
+        applyContent();
+        updateTimer();
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem("away_screensaver_prefs", JSON.stringify({
+            themeIndex: state.themeIndex,
+            drift: state.drift
+          }));
+        } catch (_) {}
+      }
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem("away_screensaver_prefs");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (typeof parsed.themeIndex === "number" && THEMES[parsed.themeIndex]) {
+              state.themeIndex = parsed.themeIndex;
+            }
+            if (typeof parsed.drift === "boolean") {
+              state.drift = parsed.drift;
+            }
+          }
+        } catch (_) {}
+      }
+
+      function applyTheme() {
+        const t = THEMES[state.themeIndex];
+        if (t.id === "yellow") {
+          document.documentElement.removeAttribute("data-theme");
+        } else {
+          document.documentElement.setAttribute("data-theme", t.id);
+        }
+        themeDot.style.background = t.dot;
+      }
+
+      function applyContent() {
+        badgeText.textContent = state.badge;
+        mainTitle.textContent = state.main;
+        subTitle.textContent = state.sub;
+        heroIcon.innerHTML = ICONS[state.icon] || ICONS.restroom;
+        contentWrap.classList.toggle("drift", state.drift);
+        driftBtn.classList.toggle("active", state.drift);
+
+        presetBtns.forEach((b) => {
+          b.classList.toggle("active", b.dataset.preset === state.preset);
+        });
+      }
+
+      function formatClock(ts) {
+        const d = new Date(ts);
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+
+      function updateTimer() {
+        leaveTimeText.textContent = `離開時間：${formatClock(state.startTime)}`;
+        const diffSec = Math.max(0, Math.floor((Date.now() - state.startTime) / 1000));
+        const hrs = Math.floor(diffSec / 3600);
+        const mins = Math.floor((diffSec % 3600) / 60);
+        const secs = diffSec % 60;
+        const mm = String(mins).padStart(2, "0");
+        const ss = String(secs).padStart(2, "0");
+        elapsedText.textContent = hrs > 0
+          ? `已暫離 ${hrs}:${mm}:${ss}`
+          : `已暫離 ${mm}:${ss}`;
+      }
+
+      function resetIdleHide() {
+        stage.classList.remove("controls-hidden");
+        clearTimeout(hideControlsTimer);
+        if (document.fullscreenElement) {
+          hideControlsTimer = setTimeout(() => {
+            if (!customModal.classList.contains("open")) {
+              stage.classList.add("controls-hidden");
+            }
+          }, 2800);
+        }
+      }
+
+      async function requestWakeLock() {
+        try {
+          if ("wakeLock" in navigator && !wakeLock) {
+            wakeLock = await navigator.wakeLock.request("screen");
+            wakeLock.addEventListener("release", () => { wakeLock = null; });
+          }
+        } catch (_) {}
+      }
+
+      async function toggleFullscreen() {
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+            requestWakeLock();
+          } else {
+            await document.exitFullscreen();
+          }
+        } catch (_) {
+          showToast("目前視窗限制全螢幕，已以最大可視區域顯示（下載 HTML 本機開啟可完整全螢幕）");
+        }
+      }
+
+      function syncFullscreenUI() {
+        const isFs = Boolean(document.fullscreenElement);
+        fullscreenLabel.textContent = isFs ? "退出全螢幕" : "全螢幕顯示";
+        if (isFs) {
+          resetIdleHide();
+        } else {
+          clearTimeout(hideControlsTimer);
+          stage.classList.remove("controls-hidden");
+        }
+      }
+
+      // Click anywhere on stage (except dock/modal) toggles fullscreen
+      stage.addEventListener("click", (e) => {
+        if (controlDock.contains(e.target) || customModal.classList.contains("open") || dualGuideModal.classList.contains("open")) return;
+        toggleFullscreen();
+      });
+
+      stage.addEventListener("mousemove", resetIdleHide);
+      stage.addEventListener("touchstart", resetIdleHide, { passive: true });
+
+      fullscreenBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleFullscreen();
+      });
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const key = btn.dataset.preset;
+          const p = PRESETS[key];
+          if (!p) return;
+          state.preset = key;
+          state.badge = p.badge;
+          state.main = p.main;
+          state.sub = p.sub;
+          state.icon = p.icon;
+          state.startTime = Date.now();
+          applyContent();
+          updateTimer();
+          broadcastState();
+        });
+      });
+
+      themeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.themeIndex = (state.themeIndex + 1) % THEMES.length;
+        applyTheme();
+        savePrefs();
+        broadcastState();
+        showToast(`已切換配色：${THEMES[state.themeIndex].name}`);
+      });
+
+      driftBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.drift = !state.drift;
+        applyContent();
+        savePrefs();
+        broadcastState();
+        showToast(state.drift ? "已開啟防烙印微移動" : "已關閉防烙印微移動");
+      });
+
+      resetTimerBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.startTime = Date.now();
+        updateTimer();
+        broadcastState();
+        showToast("已重設離開時間");
+      });
+
+      customBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        inputBadge.value = state.badge;
+        inputMain.value = state.main;
+        inputSub.value = state.sub;
+        customModal.classList.add("open");
+        inputMain.focus();
+      });
+
+      cancelModalBtn.addEventListener("click", () => {
+        customModal.classList.remove("open");
+      });
+
+      customModal.addEventListener("click", (e) => {
+        if (e.target === customModal) customModal.classList.remove("open");
+      });
+
+      saveModalBtn.addEventListener("click", () => {
+        const b = inputBadge.value.trim() || "暫離中";
+        const m = inputMain.value.trim() || "上廁所";
+        const s = inputSub.value.trim() || "馬上回來";
+        state.preset = "custom";
+        state.badge = b;
+        state.main = m;
+        state.sub = s;
+        state.startTime = Date.now();
+        applyContent();
+        updateTimer();
+        broadcastState();
+        customModal.classList.remove("open");
+      });
+
+      document.addEventListener("fullscreenchange", syncFullscreenUI);
+
+      document.addEventListener("keydown", (e) => {
+        if (customModal.classList.contains("open")) {
+          if (e.key === "Escape") customModal.classList.remove("open");
+          if (e.key === "Enter") saveModalBtn.click();
+          return;
+        }
+        if (e.key === "f" || e.key === "F" || e.key === " ") {
+          e.preventDefault();
+          toggleFullscreen();
+        }
+      });
+
+      async function openSecondScreen() {
+        if (secondaryWin && !secondaryWin.closed) {
+          secondaryWin.focus();
+          showToast("第二螢幕視窗已開啟，點擊該視窗即可全螢幕");
+          return;
+        }
+
+        const scrW = window.screen.availWidth || 1280;
+        const scrH = window.screen.availHeight || 800;
+        const curAvailLeft = typeof window.screen.availLeft === "number" ? window.screen.availLeft : 0;
+        const isOnSecondaryMonitor = curAvailLeft !== 0 || window.screenX < 0 || window.screenX >= scrW;
+
+        let left = isOnSecondaryMonitor ? 0 : scrW;
+        let top = 0;
+        let width = scrW;
+        let height = scrH;
+
+        const features = `popup=yes,left=${left},top=${top},width=${width},height=${height}`;
+        const isAbout = window.location.protocol === "about:";
+        const targetUrl = isAbout ? "" : (window.location.href.split("#")[0] + "#slave");
+
+        let win = null;
+        try {
+          win = window.open(targetUrl, "away_second_screen", features);
+        } catch (_) {
+          win = null;
+        }
+
+        if (!win) {
+          dualGuideModal.classList.add("open");
+          return;
+        }
+
+        if (isAbout) {
+          try {
+            const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+            win.document.open();
+            win.document.write(html);
+            win.document.close();
+          } catch (_) {}
+        }
+
+        secondaryWin = win;
+        dualScreenBtn.classList.add("active");
+        dualScreenLabel.textContent = "已延伸雙螢幕";
+
+        let movedByApi = false;
+        try {
+          if ("getScreenDetails" in window) {
+            const details = await window.getScreenDetails();
+            const others = details.screens.filter((scr) => scr !== details.currentScreen);
+            if (others.length > 0 && !win.closed) {
+              const target = others[0];
+              win.moveTo(target.availLeft, target.availTop);
+              win.resizeTo(target.availWidth, target.availHeight);
+              movedByApi = true;
+            }
+          }
+        } catch (_) {}
+
+        if (movedByApi) {
+          showToast("已自動將同步視窗開啟在另一個螢幕，點擊該畫面即可全螢幕");
+        } else {
+          showToast("已開啟第二螢幕視窗（若瀏覽器安全限制仍在同螢幕，請拖至另一螢幕並允許「視窗管理」權限）");
+        }
+
+        setTimeout(broadcastState, 350);
+        setTimeout(broadcastState, 900);
+      }
+
+      dualScreenBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openSecondScreen();
+      });
+
+      closeDualGuideBtn.addEventListener("click", () => {
+        dualGuideModal.classList.remove("open");
+      });
+
+      dualGuideModal.addEventListener("click", (e) => {
+        if (e.target === dualGuideModal) dualGuideModal.classList.remove("open");
+      });
+
+      if (syncChannel) {
+        syncChannel.onmessage = (e) => {
+          const data = e.data;
+          if (!data) return;
+          if (data.type === "AWAY_SYNC") applyIncomingState(data.state);
+          if (data.type === "AWAY_REQUEST_SYNC") broadcastState();
+        };
+      }
+
+      window.addEventListener("message", (e) => {
+        const data = e.data;
+        if (!data) return;
+        if (data.type === "AWAY_SYNC") applyIncomingState(data.state);
+        if (data.type === "AWAY_REQUEST_SYNC") broadcastState();
+      });
+
+      setInterval(() => {
+        if (secondaryWin && secondaryWin.closed) {
+          secondaryWin = null;
+          dualScreenBtn.classList.remove("active");
+          dualScreenLabel.textContent = "雙螢幕延伸";
+        }
+      }, 1500);
+
+      loadPrefs();
+      applyTheme();
+      applyContent();
+      updateTimer();
+      setInterval(updateTimer, 1000);
+
+      if (window.location.hash === "#slave" || window.opener) {
+        clickHint.textContent = "副螢幕同步中｜點擊畫面任意處即可進入全螢幕（按 Esc 退出）";
+        try {
+          if (syncChannel) syncChannel.postMessage({ type: "AWAY_REQUEST_SYNC" });
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage({ type: "AWAY_REQUEST_SYNC" }, "*");
+          }
+        } catch (_) {}
+      }
+    })();
+  </script>
+</body>
+</html>

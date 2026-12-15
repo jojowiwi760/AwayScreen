@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>暫離螢幕保護程式</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --bg-accent: #1a1d24;
+      --fg: #ffd400;
+      --fg-sub: #fff3b0;
+      --badge-bg: #ffd400;
+      --badge-fg: #111318;
+      --border: rgba(255, 212, 0, 0.28);
+      --panel-bg: rgba(18, 20, 26, 0.9);
+      --panel-text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+    [data-theme="blue"] {
+      --bg: #071426;
+      --bg-accent: #0d2240;
+      --fg: #ffffff;
+      --fg-sub: #93c5fd;
+      --badge-bg: #38bdf8;
+      --badge-fg: #061325;
+      --border: rgba(56, 189, 248, 0.35);
+      --panel-bg: rgba(7, 20, 38, 0.92);
+      --panel-text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    [data-theme="green"] {
+      --bg: #07130d;
+      --bg-accent: #0e2418;
+      --fg: #34d399;
+      --fg-sub: #a7f3d0;
+      --badge-bg: #34d399;
+      --badge-fg: #052e16;
+      --border: rgba(52, 211, 153, 0.32);
+      --panel-bg: rgba(7, 19, 13, 0.92);
+      --panel-text: #ecfdf5;
+      --muted: #86efac;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-accent: #e2e8f0;
+      --fg: #0f172a;
+      --fg-sub: #334155;
+      --badge-bg: #ef4444;
+      --badge-fg: #ffffff;
+      --border: rgba(15, 23, 42, 0.16);
+      --panel-bg: rgba(255, 255, 255, 0.94);
+      --panel-text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+      background-color: var(--bg); color: var(--fg);
+      user-select: none;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .stage {
+      position: relative; width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: clamp(1rem, 4vw, 3rem);
+      background: radial-gradient(circle at 50% 42%, var(--bg-accent) 0%, var(--bg) 72%);
+      cursor: pointer;
+    }
+    .stage.controls-hidden { cursor: none; }
+    .bg-media {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; pointer-events: none; z-index: 0; display: none;
+    }
+    .bg-scrim {
+      position: absolute; inset: 0; background: rgba(0, 0, 0, 0.42);
+      pointer-events: none; z-index: 1; display: none;
+    }
+    .frame-glow {
+      position: absolute; inset: clamp(0.75rem, 2vw, 1.75rem);
+      border: 3px solid var(--border); border-radius: 28px; pointer-events: none; z-index: 2;
+    }
+    .content-wrap {
+      position: relative; z-index: 3;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; max-width: 92vw;
+      gap: clamp(0.75rem, 2.2vh, 1.75rem);
+      will-change: transform;
+    }
+    .content-wrap.drift { animation: burnInDrift 28s ease-in-out infinite alternate; }
+    @keyframes burnInDrift {
+      0%   { transform: translate(0px, 0px); }
+      25%  { transform: translate(14px, -10px); }
+      50%  { transform: translate(-12px, 10px); }
+      75%  { transform: translate(10px, 12px); }
+      100% { transform: translate(-14px, -8px); }
+    }
+    .top-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.65rem;
+      padding: clamp(0.45rem, 1.2vh, 0.75rem) clamp(1.1rem, 2.5vw, 1.9rem);
+      border-radius: 999px; background-color: var(--badge-bg); color: var(--badge-fg);
+      font-weight: 900; font-size: clamp(1.15rem, 3vw, 2.25rem); letter-spacing: 0.14em;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .pulse-dot {
+      width: clamp(0.65rem, 1.3vw, 1rem); height: clamp(0.65rem, 1.3vw, 1rem);
+      border-radius: 50%; background-color: var(--badge-fg);
+      animation: pulseBeat 1.5s ease-in-out infinite;
+    }
+    @keyframes pulseBeat {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.38); opacity: 0.55; }
+    }
+    .hero-row {
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+      gap: clamp(0.75rem, 2.5vw, 2rem);
+    }
+    .hero-icon {
+      width: clamp(4.2rem, 11vw, 9.5rem); height: clamp(4.2rem, 11vw, 9.5rem);
+      flex-shrink: 0; color: var(--fg);
+      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.35));
+      display: flex; align-items: center; justify-content: center;
+      font-size: clamp(3.8rem, 9.5vw, 8.2rem); line-height: 1;
+    }
+    .main-title {
+      font-size: clamp(4.2rem, 15vw, 13rem); font-weight: 900; line-height: 1.05;
+      letter-spacing: 0.06em; color: var(--fg);
+      text-shadow: 0 10px 36px rgba(0, 0, 0, 0.45); word-break: keep-all;
+    }
+    .sub-title {
+      font-size: clamp(1.35rem, 3.4vw, 2.8rem); font-weight: 700;
+      color: var(--fg-sub); letter-spacing: 0.08em; opacity: 0.96;
+      text-align: center;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+    .timer-strip {
+      display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center;
+      text-align: center;
+      gap: 0.65rem 1.25rem; margin-top: 0.25rem;
+      padding: 0.6rem 1.4rem; border-radius: 16px;
+      border: 1.5px solid var(--border); background: rgba(0, 0, 0, 0.28);
+      font-size: clamp(0.95rem, 1.8vw, 1.35rem); font-weight: 600;
+      color: var(--fg-sub); font-variant-numeric: tabular-nums;
+    }
+    [data-theme="light"] .timer-strip { background: rgba(15, 23, 42, 0.08); }
+    .click-hint {
+      position: absolute; top: clamp(1.2rem, 3vh, 2.2rem); left: 50%; z-index: 15;
+      transform: translateX(-50%); padding: 0.45rem 1rem; border-radius: 999px;
+      background: var(--panel-bg); color: var(--panel-text); border: 1px solid var(--border);
+      font-size: 0.875rem; font-weight: 600; backdrop-filter: blur(10px);
+      transition: opacity 0.35s ease, transform 0.35s ease; pointer-events: none; white-space: nowrap;
+    }
+    .stage.controls-hidden .click-hint,
+    .stage.controls-hidden .control-dock {
+      opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(10px);
+    }
+    .stage.controls-hidden .click-hint { transform: translateX(-50%) translateY(-10px); }
+    .control-dock {
+      position: absolute; bottom: clamp(1rem, 3vh, 2rem); left: 50%;
+      transform: translateX(-50%);
+      display: flex; align-items: center; flex-wrap: wrap; justify-content: center;
+      gap: 0.45rem; max-width: min(95vw, 960px);
+      padding: 0.65rem 0.85rem; border-radius: 20px;
+      background: var(--panel-bg); color: var(--panel-text);
+      border: 1px solid var(--border); box-shadow: 0 18px 45px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(14px); transition: opacity 0.35s ease, transform 0.35s ease; z-index: 20;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.48rem 0.8rem; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08); color: var(--panel-text);
+      font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      transition: background 0.18s ease, transform 0.12s ease; white-space: nowrap;
+    }
+    [data-theme="light"] .btn { border-color: rgba(15, 23, 42, 0.14); background: rgba(15, 23, 42, 0.06); }
+    .btn:hover { background: rgba(255, 255, 255, 0.18); }
+    [data-theme="light"] .btn:hover { background: rgba(15, 23, 42, 0.12); }
+    .btn:active { transform: scale(0.97); }
+    .btn.primary { background: var(--badge-bg); color: var(--badge-fg); border-color: transparent; font-weight: 800; }
+    .btn.active { border-color: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-bg); }
+    .divider { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.16); margin: 0 0.1rem; }
+    [data-theme="light"] .divider { background: rgba(15, 23, 42, 0.15); }
+    .theme-dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.5); display: inline-block; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 1rem; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 420px; background: #181b22; color: #f9fafb;
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 20px; padding: 1.5rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; gap: 0.9rem;
+    }
+    .modal-card h2 { font-size: 1.15rem; font-weight: 800; }
+    .field-group { display: flex; flex-direction: column; gap: 0.35rem; position: relative; }
+    .field-group label { font-size: 0.82rem; color: #9ca3af; font-weight: 600; }
+    .field-group input {
+      padding: 0.6rem 0.85rem; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18); background: #0f1115; color: #ffffff;
+      font-family: inherit; font-size: 0.95rem;
+    }
+    .field-group input:focus { outline: none; border-color: #ffd400; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.25rem; }
+    .toast {
+      position: fixed; top: 4.2rem; left: 50%; transform: translateX(-50%) translateY(-10px);
+      background: rgba(17, 24, 39, 0.94); color: #ffffff; padding: 0.5rem 1.1rem;
+      border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; z-index: 60;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .emoji-wrap { position: relative; }
+    .emoji-picker {
+      display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 100;
+      width: 268px; padding: 10px; border-radius: 12px;
+      background: #1c212c; border: 1px solid rgba(255, 212, 0, 0.45);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+      flex-direction: column; gap: 8px;
+    }
+    .emoji-picker.open { display: flex; }
+    .emoji-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .emoji-cell {
+      height: 32px; display: flex; align-items: center; justify-content: center;
+      border-radius: 7px; border: none; background: rgba(255, 255, 255, 0.05);
+      font-size: 18px; cursor: pointer; transition: background 0.12s, transform 0.1s;
+    }
+    .emoji-cell:hover { background: rgba(255, 212, 0, 0.25); transform: scale(1.1); }
+    .emoji-tip { font-size: 11px; color: #9ca3af; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="stage" id="stage">
+    <img id="bgImage" class="bg-media" alt="" />
+    <video id="bgVideo" class="bg-media" autoplay loop muted playsinline></video>
+    <div id="bgScrim" class="bg-scrim" aria-hidden="true"></div>
+    <div class="frame-glow" aria-hidden="true"></div>
+    <div class="click-hint" id="clickHint">點擊畫面任意處或按 Esc 鍵即可結束暫離</div>
+
+    <div class="content-wrap drift" id="contentWrap">
+      <div class="top-pill">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="badgeText">暫離中</span>
+      </div>
+
+      <div class="hero-row">
+        <div class="hero-icon" id="heroIcon" aria-hidden="true"></div>
+        <h1 class="main-title" id="mainTitle">上廁所</h1>
+      </div>
+
+      <p class="sub-title" id="subTitle">馬上回來，有事請稍候或傳訊息給我</p>
+
+      <div class="timer-strip" id="timerStrip" style="display:none;"></div>
+    </div>
+
+    <nav class="control-dock" id="controlDock" aria-label="暫離控制列">
+      <button type="button" class="btn primary" id="exitBtn">結束暫離</button>
+      <div class="divider"></div>
+      <div id="presetContainer" style="display:inline-flex; flex-wrap:wrap; gap:0.4rem; justify-content:center;"></div>
+      <button type="button" class="btn" id="customBtn">✏️ 自訂</button>
+      <div class="divider"></div>
+      <button type="button" class="btn" id="themeBtn" title="切換高對比配色">
+        <span class="theme-dot" id="themeDot" style="background:#ffd400;"></span>
+        <span>配色</span>
+      </button>
+      <button type="button" class="btn" id="timerToggleBtn" title="顯示或隱藏離開計時">顯示計時</button>
+      <button type="button" class="btn active" id="driftBtn" title="防螢幕烙印微幅移動">防烙印</button>
+      <button type="button" class="btn" id="resetTimerBtn" title="重設離開計時">重設計時</button>
+      <button type="button" class="btn" id="settingsBtn" title="開啟詳細設定">⚙️ 設定</button>
+    </nav>
+  </main>
+
+  <div class="modal-backdrop" id="customModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2>自訂暫離大字內容</h2>
+      <div style="display:grid; grid-template-columns: 96px 1fr; gap:10px;">
+        <div class="field-group emoji-wrap">
+          <label for="inputIcon">圖示</label>
+          <input id="inputIcon" type="text" maxlength="4" value="✏️" style="text-align:center;" />
+          <div class="emoji-picker" id="awEmojiPicker">
+            <div class="emoji-grid"></div>
+            <div class="emoji-tip">點選圖示，或按系統快捷鍵輸入更多</div>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="inputBadge">上方標籤</label>
+          <input id="inputBadge" type="text" maxlength="16" placeholder="例如：暫離中" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label for="inputMain">超大主標題</label>
+        <input id="inputMain" type="text" maxlength="14" placeholder="例如：上廁所" />
+      </div>
+      <div class="field-group">
+        <label for="inputSub">下方補充說明</label>
+        <input id="inputSub" type="text" maxlength="40" placeholder="例如：馬上回來，有事請傳訊息" />
+      </div>
+      <div class="field-group">
+        <label for="inputMinutes">預計返回分鐘數（0 = 不顯示倒數）</label>
+        <input id="inputMinutes" type="number" min="0" max="480" value="0" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="cancelModalBtn">取消</button>
+        <button type="button" class="btn primary" id="saveModalBtn">套用顯示</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const SVG_ICONS = {
+        restroom: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none"><circle cx="21" cy="14" r="5" fill="currentColor"/><path d="M14 23C14 21.3431 15.3431 20 17 20H25C26.6569 20 28 21.3431 28 23V37H25V53H17V37H14V23Z" fill="currentColor"/><circle cx="43" cy="14" r="5" fill="currentColor"/><path d="M36.5 22.5C37 20.8 38.4 20 40 20H46C47.6 20 49 20.8 49.5 22.5L53 38H47V53H39V38H33L36.5 22.5Z" fill="currentColor"/><rect x="30.5" y="10" width="3" height="44" rx="1.5" fill="currentColor" opacity="0.45"/></svg>`,
+        cup: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none"><path d="M14 22H44V39C44 46.732 37.732 53 30 53H28C20.268 53 14 46.732 14 39V22Z" fill="currentColor"/><path d="M44 26H49C52.3137 26 55 28.6863 55 32V35C55 38.3137 52.3137 41 49 41H44" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M23 11C23 11 20 14 23 17M31 9C31 9 28 13 31 17M39 11C39 11 36 14 39 17" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+        phone: `<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none"><path d="M19.5 12.5C21.2 10.8 23.9 10.9 25.5 12.7L29.2 16.9C30.6 18.5 30.5 20.9 29 22.4L26.3 25.1C28.1 29.1 31.3 32.3 35.3 34.1L38 31.4C39.5 29.9 41.9 29.8 43.5 31.2L47.7 34.9C49.5 36.5 49.6 39.2 47.9 40.9L44.6 44.2C41.8 47 37.6 47.9 33.9 46.4C24.9 42.7 17.7 35.5 14 26.5C12.5 22.8 13.4 18.6 16.2 15.8L19.5 12.5Z" fill="currentColor"/></svg>`
+      };
+
+      const THEMES = [
+        { id: "yellow", name: "醒目黃黑", dot: "#ffd400" },
+        { id: "blue",   name: "深海藍白", dot: "#38bdf8" },
+        { id: "green",  name: "霓虹綠黑", dot: "#34d399" },
+        { id: "light",  name: "明亮白紅", dot: "#ef4444" }
+      ];
+
+      let state = {
+        id: "restroom",
+        badge: "暫離中",
+        main: "上廁所",
+        sub: "馬上回來，有事請稍候或傳訊息給我",
+        icon: "🚻",
+        svgKey: "restroom",
+        theme: "yellow",
+        drift: true,
+        exitOnClick: true,
+        showTimer: false,
+        countdownMinutes: 0,
+        bgMedia: "",
+        bgMediaType: "",
+        mediaBaseUrl: "",
+        startTime: Date.now(),
+        statuses: []
+      };
+
+      const stage = document.getElementById("stage");
+      const bgImage = document.getElementById("bgImage");
+      const bgVideo = document.getElementById("bgVideo");
+      const bgScrim = document.getElementById("bgScrim");
+      const contentWrap = document.getElementById("contentWrap");
+      const badgeText = document.getElementById("badgeText");
+      const mainTitle = document.getElementById("mainTitle");
+      const subTitle = document.getElementById("subTitle");
+      const heroIcon = document.getElementById("heroIcon");
+      const timerStrip = document.getElementById("timerStrip");
+      const controlDock = document.getElementById("controlDock");
+      const presetContainer = document.getElementById("presetContainer");
+      const clickHint = document.getElementById("clickHint");
+      const exitBtn = document.getElementById("exitBtn");
+      const customBtn = document.getElementById("customBtn");
+      const themeBtn = document.getElementById("themeBtn");
+      const themeDot = document.getElementById("themeDot");
+      const timerToggleBtn = document.getElementById("timerToggleBtn");
+      const driftBtn = document.getElementById("driftBtn");
+      const resetTimerBtn = document.getElementById("resetTimerBtn");
+      const settingsBtn = document.getElementById("settingsBtn");
+      const customModal = document.getElementById("customModal");
+      const inputIcon = document.getElementById("inputIcon");
+      const inputBadge = document.getElementById("inputBadge");
+      const inputMain = document.getElementById("inputMain");
+      const inputSub = document.getElementById("inputSub");
+      const inputMinutes = document.getElementById("inputMinutes");
+      const cancelModalBtn = document.getElementById("cancelModalBtn");
+      const saveModalBtn = document.getElementById("saveModalBtn");
+      const toastEl = document.getElementById("toast");
+
+      let hideControlsTimer = null;
+      let toastTimer = null;
+      let currentBgSrc = "";
+
+      function postNative(msg) {
+        try {
+          if (window.chrome && window.chrome.webview) {
+            window.chrome.webview.postMessage(msg);
+          } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.awayBridge) {
+            window.webkit.messageHandlers.awayBridge.postMessage(msg);
+          }
+        } catch (_) {}
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+      }
+
+      function applyTheme() {
+        const t = THEMES.find(x => x.id === state.theme) || THEMES[0];
+        if (t.id === "yellow") {
+          document.documentElement.removeAttribute("data-theme");
+        } else {
+          document.documentElement.setAttribute("data-theme", t.id);
+        }
+        themeDot.style.background = t.dot;
+      }
+
+      function applyBackgroundMedia() {
+        const mediaName = state.bgMedia || "";
+        const base = state.mediaBaseUrl || "";
+        const src = mediaName ? (base + mediaName) : "";
+
+        if (!src) {
+          currentBgSrc = "";
+          bgImage.style.display = "none";
+          bgImage.removeAttribute("src");
+          bgVideo.style.display = "none";
+          bgVideo.pause();
+          bgVideo.removeAttribute("src");
+          bgScrim.style.display = "none";
+          return;
+        }
+
+        const isVideo = state.bgMediaType === "video" || /\.(mp4|webm|mov|m4v|ogv)$/i.test(mediaName);
+        bgScrim.style.display = "block";
+
+        if (isVideo) {
+          bgImage.style.display = "none";
+          bgImage.removeAttribute("src");
+          bgVideo.style.display = "block";
+          if (currentBgSrc !== src) {
+            currentBgSrc = src;
+            bgVideo.src = src;
+            bgVideo.play().catch(() => {});
+          }
+        } else {
+          bgVideo.style.display = "none";
+          bgVideo.pause();
+          bgVideo.removeAttribute("src");
+          bgImage.style.display = "block";
+          if (currentBgSrc !== src) {
+            currentBgSrc = src;
+            bgImage.src = src;
+          }
+        }
+      }
+
+      function renderPresets() {
+        presetContainer.innerHTML = "";
+        const list = (state.statuses && state.statuses.length) ? state.statuses : [
+          { id: "restroom", icon: "🚻", main: "上廁所" },
+          { id: "meal", icon: "🍱", main: "去吃飯" },
+          { id: "pantry", icon: "☕", main: "茶水間" },
+          { id: "meeting", icon: "📋", main: "開會中" }
+        ];
+        list.slice(0, 7).forEach(item => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn" + (item.id === state.id ? " active" : "");
+          b.textContent = `${item.icon || ""} ${item.main}`.trim();
+          b.addEventListener("click", (e) => {
+            e.stopPropagation();
+            state.id = item.id;
+            state.badge = item.badge || "暫離中";
+            state.main = item.main;
+            state.sub = item.sub || "馬上回來，有事請稍候或傳訊息給我";
+            state.icon = item.icon || "🚻";
+            state.svgKey = item.svgKey || "";
+            if (item.theme) state.theme = item.theme;
+            state.countdownMinutes = Number(item.countdownMinutes || 0);
+            state.bgMedia = item.bgMedia || "";
+            state.bgMediaType = item.bgMediaType || "";
+            state.startTime = Date.now();
+            applyAll();
+            postNative({ type: "UPDATE_AWAY", payload: state });
+          });
+          presetContainer.appendChild(b);
+        });
+      }
+
+      function applyContent() {
+        badgeText.textContent = state.badge || "暫離中";
+        mainTitle.textContent = state.main || "上廁所";
+        subTitle.textContent = state.sub || "";
+        if (state.svgKey && SVG_ICONS[state.svgKey]) {
+          heroIcon.innerHTML = SVG_ICONS[state.svgKey];
+        } else {
+          heroIcon.textContent = state.icon || "🚻";
+        }
+        contentWrap.classList.toggle("drift", Boolean(state.drift));
+        driftBtn.classList.toggle("active", Boolean(state.drift));
+        timerToggleBtn.classList.toggle("active", Boolean(state.showTimer));
+        timerToggleBtn.textContent = state.showTimer ? "隱藏計時" : "顯示計時";
+        clickHint.textContent = state.exitOnClick
+          ? "點擊畫面任意處或按 Esc 鍵即可結束暫離"
+          : "按 Esc 鍵或點擊下方「結束暫離」返回桌面";
+      }
+
+      function formatClock(ts) {
+        const d = new Date(ts);
+        return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      }
+
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        const mm = String(m).padStart(2, "0");
+        const ss = String(r).padStart(2, "0");
+        return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+      }
+
+      function updateTimer() {
+        const parts = [];
+        if (state.showTimer) {
+          const diffSec = Math.max(0, Math.floor((Date.now() - state.startTime) / 1000));
+          parts.push(`離開時間：${formatClock(state.startTime)}`);
+          parts.push(`已暫離 ${formatDuration(diffSec)}`);
+        }
+
+        const mins = Number(state.countdownMinutes || 0);
+        if (mins > 0) {
+          const targetTs = state.startTime + mins * 60000;
+          const remSec = Math.max(0, Math.ceil((targetTs - Date.now()) / 1000));
+          parts.push(`預計返回：${formatClock(targetTs)}`);
+          parts.push(remSec > 0 ? `倒數 ${formatDuration(remSec)}` : "即將返回");
+        }
+
+        if (parts.length === 0) {
+          timerStrip.style.display = "none";
+          timerStrip.innerHTML = "";
+        } else {
+          timerStrip.style.display = "inline-flex";
+          timerStrip.innerHTML = parts.map(p => `<span>${p}</span>`).join('<span>•</span>');
+        }
+      }
+
+      function applyAll() {
+        applyTheme();
+        applyBackgroundMedia();
+        applyContent();
+        renderPresets();
+        updateTimer();
+      }
+
+      function resetIdleHide() {
+        stage.classList.remove("controls-hidden");
+        clearTimeout(hideControlsTimer);
+        hideControlsTimer = setTimeout(() => {
+          if (!customModal.classList.contains("open")) {
+            stage.classList.add("controls-hidden");
+          }
+        }, 2800);
+      }
+
+      function exitAway() {
+        postNative({ type: "EXIT_AWAY" });
+      }
+
+      stage.addEventListener("click", (e) => {
+        if (controlDock.contains(e.target) || customModal.classList.contains("open")) return;
+        if (state.exitOnClick) exitAway();
+      });
+
+      stage.addEventListener("mousemove", resetIdleHide);
+      stage.addEventListener("touchstart", resetIdleHide, { passive: true });
+
+      exitBtn.addEventListener("click", (e) => { e.stopPropagation(); exitAway(); });
+      settingsBtn.addEventListener("click", (e) => { e.stopPropagation(); postNative({ type: "OPEN_SETTINGS" }); });
+
+      themeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const idx = THEMES.findIndex(x => x.id === state.theme);
+        const next = THEMES[(idx + 1) % THEMES.length];
+        state.theme = next.id;
+        applyTheme();
+        postNative({ type: "UPDATE_AWAY", payload: state });
+        showToast(`已切換配色：${next.name}`);
+      });
+
+      timerToggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.showTimer = !state.showTimer;
+        applyContent();
+        updateTimer();
+        postNative({ type: "UPDATE_AWAY", payload: state });
+        showToast(state.showTimer ? "已顯示離開計時" : "已隱藏離開計時");
+      });
+
+      driftBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.drift = !state.drift;
+        applyContent();
+        postNative({ type: "UPDATE_AWAY", payload: state });
+        showToast(state.drift ? "已開啟防烙印微移動" : "已關閉防烙印微移動");
+      });
+
+      resetTimerBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.startTime = Date.now();
+        updateTimer();
+        postNative({ type: "UPDATE_AWAY", payload: state });
+        showToast("已重設離開時間");
+      });
+
+      customBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        inputIcon.value = state.icon || "✏️";
+        inputBadge.value = state.badge;
+        inputMain.value = state.main;
+        inputSub.value = state.sub;
+        inputMinutes.value = state.countdownMinutes || 0;
+        customModal.classList.add("open");
+        inputMain.focus();
+      });
+
+      cancelModalBtn.addEventListener("click", () => customModal.classList.remove("open"));
+      customModal.addEventListener("click", (e) => { if (e.target === customModal) customModal.classList.remove("open"); });
+
+      saveModalBtn.addEventListener("click", () => {
+        state.id = "custom";
+        state.badge = inputBadge.value.trim() || "暫離中";
+        state.main = inputMain.value.trim() || "暫時離開";
+        state.sub = inputSub.value.trim() || "馬上回來";
+        state.icon = inputIcon.value.trim() || "✏️";
+        state.svgKey = "";
+        state.countdownMinutes = Math.max(0, parseInt(inputMinutes.value || "0", 10) || 0);
+        state.startTime = Date.now();
+        applyAll();
+        postNative({ type: "UPDATE_AWAY", payload: state });
+        customModal.classList.remove("open");
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (customModal.classList.contains("open")) {
+          if (e.key === "Escape") customModal.classList.remove("open");
+          if (e.key === "Enter") saveModalBtn.click();
+          return;
+        }
+        if (e.key === "Escape" || e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          exitAway();
+        }
+      });
+
+      (function setupEmojiPicker() {
+        const inp = document.getElementById("inputIcon");
+        const box = document.getElementById("awEmojiPicker");
+        if (!inp || !box) return;
+        const grid = box.querySelector(".emoji-grid");
+        ["🚻","🚽","🧻","🧼","🍱","🍜","☕","🧋","💧","🍎","📋","💼","📞","💬","💻","🎧","🚶","🏃","📦","🚗","🏥","🏠","😴","⏰","📌","✏️","✨","🔥"].forEach(em => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "emoji-cell";
+          b.textContent = em;
+          b.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            inp.value = em;
+            box.classList.remove("open");
+          });
+          grid.appendChild(b);
+        });
+        inp.addEventListener("focus", () => box.classList.add("open"));
+        inp.addEventListener("click", (ev) => { ev.stopPropagation(); box.classList.add("open"); });
+        document.addEventListener("click", (ev) => {
+          if (!box.contains(ev.target) && ev.target !== inp) box.classList.remove("open");
+        });
+      })();
+
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener("message", (event) => {
+          const msg = event.data;
+          if (!msg) return;
+          if (msg.type === "SYNC_STATE" && msg.payload) {
+            state = Object.assign({}, state, msg.payload);
+            applyAll();
+          }
+        });
+      }
+
+      applyAll();
+      resetIdleHide();
+      setInterval(updateTimer, 1000);
+      postNative({ type: "AWAY_READY" });
+    })();
+  </script>
+</body>
+</html>

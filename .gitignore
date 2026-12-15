@@ -1,0 +1,4 @@
+.build_cache/
+*.exe
+AwayScreen.app/
+.DS_Store

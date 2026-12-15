@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>暫離螢幕保護程式｜詳細設定</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+      background: #0f1115; color: #f3f4f6;
+    }
+    .layout {
+      display: flex; flex-direction: column; height: 100%;
+      max-width: 960px; margin: 0 auto; padding: 20px; gap: 16px;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .topbar h1 { font-size: 20px; font-weight: 800; color: #ffd400; }
+    .topbar-actions { display: flex; gap: 8px; }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      padding: 8px 16px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05); color: #d1d5db;
+      font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: #ffd400; color: #111318; border-color: transparent; }
+    .scroll-area { flex: 1; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 14px; }
+    .tab-panel { display: none; flex-direction: column; gap: 12px; }
+    .tab-panel.active { display: flex; }
+    .card {
+      background: #171b24; border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .row {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 6px 0;
+    }
+    .row-info { display: flex; flex-direction: column; gap: 3px; }
+    .row-title { font-size: 14px; font-weight: 700; color: #fff; }
+    .row-desc { font-size: 12px; color: #9ca3af; }
+    select, input[type="text"], input[type="number"] {
+      padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #0b0d12; color: #fff; font-family: inherit; font-size: 13px;
+    }
+    select:focus, input:focus { outline: none; border-color: #ffd400; }
+    .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background: #374151;
+      border-radius: 999px; transition: 0.2s;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px;
+      background: white; border-radius: 50%; transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: #ffd400; }
+    .switch input:checked + .slider:before { transform: translateX(20px); background: #111318; }
+    .btn {
+      padding: 8px 14px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07); color: #f3f4f6;
+      font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.15); }
+    .btn.primary { background: #ffd400; color: #111318; border-color: transparent; }
+    .btn.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .status-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; background: #10131a;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .status-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .status-icon { font-size: 22px; }
+    .status-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .status-name { font-size: 14px; font-weight: 800; color: #fff; }
+    .status-sub { font-size: 12px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+    .status-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .edit-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; position: relative; }
+    .field label { font-size: 12px; color: #9ca3af; font-weight: 600; }
+    .bg-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 10px; border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14); background: #0b0d12;
+    }
+    .bg-label { font-size: 12.5px; color: #d1d5db; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #ffd400; color: #111318; padding: 8px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 800; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+    .emoji-wrap { position: relative; }
+    .emoji-picker {
+      display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 100;
+      width: 268px; padding: 10px; border-radius: 12px;
+      background: #1c212c; border: 1px solid rgba(255, 212, 0, 0.45);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+      flex-direction: column; gap: 8px;
+    }
+    .emoji-picker.open { display: flex; }
+    .emoji-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .emoji-cell {
+      height: 32px; display: flex; align-items: center; justify-content: center;
+      border-radius: 7px; border: none; background: rgba(255, 255, 255, 0.05);
+      font-size: 18px; cursor: pointer; transition: background 0.12s, transform 0.1s;
+    }
+    .emoji-cell:hover { background: rgba(255, 212, 0, 0.25); transform: scale(1.1); }
+    .emoji-tip { font-size: 11px; color: #9ca3af; text-align: center; }
+
+    .hotkey-display {
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .hotkey-btn {
+      min-width: 170px; padding: 8px 14px; border-radius: 9px;
+      border: 1px solid rgba(255, 212, 0, 0.45); background: #0b0d12;
+      color: #ffd400; font-family: inherit; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; text-align: center; transition: background 0.15s, border-color 0.15s;
+    }
+    .hotkey-btn:hover { background: rgba(255, 212, 0, 0.12); }
+    .hk-modal-backdrop {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(0, 0, 0, 0.74); backdrop-filter: blur(5px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .hk-modal-backdrop.open { display: flex; }
+    .hk-modal-card {
+      width: 100%; max-width: 420px; border-radius: 18px;
+      background: #171b24; border: 1px solid rgba(255, 212, 0, 0.45);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      padding: 22px; display: flex; flex-direction: column; gap: 14px; text-align: center;
+    }
+    .hk-modal-title { font-size: 17px; font-weight: 800; color: #ffd400; }
+    .hk-preview-box {
+      padding: 18px 14px; border-radius: 12px;
+      background: #0b0d12; border: 1.5px dashed rgba(255, 212, 0, 0.5);
+      font-size: 20px; font-weight: 900; color: #ffffff; letter-spacing: 0.05em;
+      min-height: 64px; display: flex; align-items: center; justify-content: center;
+    }
+    .hk-hint { font-size: 12.5px; color: #9ca3af; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div class="topbar">
+      <h1>暫離螢幕保護程式｜詳細設定</h1>
+      <div class="topbar-actions">
+        <button type="button" class="btn" id="testAwayBtn">立即進入暫離</button>
+        <button type="button" class="btn primary" id="saveBtn">儲存設定</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="general">一般與快捷操作</button>
+      <button type="button" class="tab-btn" data-tab="statuses">暫離狀態管理</button>
+      <button type="button" class="tab-btn" data-tab="pinning">釘選與捷徑工具</button>
+    </div>
+
+    <div class="scroll-area">
+      <section class="tab-panel active" id="tab-general">
+        <div class="card">
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">一鍵暫離模式</span>
+              <span class="row-desc">開啟後，點擊工作列圖示會直接進入預設暫離畫面，不再跳出快速選單</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="oneClickMode" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">預設暫離狀態</span>
+              <span class="row-desc">一鍵暫離模式或按下全域快捷鍵時使用的狀態</span>
+            </div>
+            <select id="defaultStatusId"></select>
+          </div>
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">全域快捷鍵</span>
+              <span class="row-desc">點擊按鈕即可錄製任意按鍵組合，在任何視窗下快速進入暫離</span>
+            </div>
+            <div class="hotkey-display">
+              <button type="button" class="hotkey-btn" id="hotkeyBtn">Ctrl + Alt + L</button>
+              <button type="button" class="btn" id="clearHotkeyBtn">停用</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">顯示暫離計時（離開時間／已暫離）</span>
+              <span class="row-desc">預設為隱藏，開啟後會在畫面下方顯示出發時間與經過分鐘數</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="showTimer" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">多螢幕延伸顯示</span>
+              <span class="row-desc">啟動暫離時同時鋪滿所有連接的螢幕（雙螢幕／三螢幕皆支援）</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="multiMonitor" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">防螢幕烙印微移動</span>
+              <span class="row-desc">大字畫面每隔數秒極輕微移動位置，保護 OLED 與液晶螢幕</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="drift" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">點擊畫面即可退出暫離</span>
+              <span class="row-desc">關閉時僅能透過按 Esc 鍵或點擊控制列「結束暫離」離開（防誤觸滑鼠）</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="exitOnClick" /><span class="slider"></span></label>
+          </div>
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">開機自動啟動（常駐系統匣）</span>
+              <span class="row-desc">登入系統時自動在背景待命（預設關閉）</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="autoStart" /><span class="slider"></span></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-statuses">
+        <div class="card" id="editorCard" style="display:none;">
+          <div class="row" style="padding:0;">
+            <span class="row-title" id="editorTitle">編輯狀態</span>
+            <button type="button" class="btn" id="closeEditorBtn">收起</button>
+          </div>
+          <div class="edit-grid">
+            <div class="field emoji-wrap">
+              <label>圖示（點擊自動開啟 Emoji 選單）</label>
+              <input type="text" id="edIcon" maxlength="4" placeholder="🚻" />
+              <div class="emoji-picker" id="edEmojiPicker">
+                <div class="emoji-grid"></div>
+                <div class="emoji-tip">點選圖示，或按 Win+. / Ctrl+Cmd+空白 鍵輸入更多</div>
+              </div>
+            </div>
+            <div class="field">
+              <label>上方標籤</label>
+              <input type="text" id="edBadge" maxlength="16" placeholder="暫離中" />
+            </div>
+            <div class="field">
+              <label>超大主標題</label>
+              <input type="text" id="edMain" maxlength="14" placeholder="上廁所" />
+            </div>
+            <div class="field">
+              <label>獨立配色主題</label>
+              <select id="edTheme">
+                <option value="yellow">醒目黃黑</option>
+                <option value="blue">深海藍白</option>
+                <option value="green">霓虹綠黑</option>
+                <option value="light">明亮白紅</option>
+              </select>
+            </div>
+            <div class="field" style="grid-column: span 2;">
+              <label>下方補充說明</label>
+              <input type="text" id="edSub" maxlength="40" placeholder="馬上回來，有事請稍候或傳訊息給我" />
+            </div>
+            <div class="field">
+              <label>預計返回倒數（分鐘，0 = 不顯示）</label>
+              <input type="number" id="edMins" min="0" max="480" value="0" />
+            </div>
+            <div class="field">
+              <label>在快速選單中顯示</label>
+              <select id="edEnabled">
+                <option value="true">顯示</option>
+                <option value="false">隱藏</option>
+              </select>
+            </div>
+            <div class="field" style="grid-column: span 2;">
+              <label>自訂背景影片或圖片（支援 MP4 / WebM / MOV / GIF / PNG / JPG / WebP）</label>
+              <div class="bg-box">
+                <span class="bg-label" id="edBgLabel">目前：預設漸層背景</span>
+                <div style="display:flex; gap:6px; flex-shrink:0;">
+                  <button type="button" class="btn" id="pickBgBtn">匯入背景...</button>
+                  <button type="button" class="btn danger" id="clearBgBtn">清除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn primary" id="applyEditBtn">套用並儲存此狀態</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="padding:0;">
+            <div class="row-info">
+              <span class="row-title">已設定的暫離狀態</span>
+              <span class="row-desc">可調整順序、自訂獨立配色、倒數時間與背景影片／圖片</span>
+            </div>
+            <button type="button" class="btn primary" id="addStatusBtn">+ 新增狀態</button>
+          </div>
+          <div id="statusList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-pinning">
+        <div class="card">
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">建立桌面捷徑</span>
+              <span class="row-desc">在 Windows 桌面產生專屬馬桶圖示捷徑，方便隨時啟動或釘選</span>
+            </div>
+            <button type="button" class="btn primary" id="createDesktopShortcutBtn">建立桌面捷徑</button>
+          </div>
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">建立開始功能表捷徑</span>
+              <span class="row-desc">加入 Windows 開始功能表「所有應用程式」，可右鍵釘選到工作列或開始畫面</span>
+            </div>
+            <button type="button" class="btn" id="createStartShortcutBtn">建立開始選單捷徑</button>
+          </div>
+          <div class="row">
+            <div class="row-info">
+              <span class="row-title">設定檔與媒體儲存位置</span>
+              <span class="row-desc">所有狀態、背景媒體與偏好設定皆儲存在本機資料夾，重開機後完整保留</span>
+            </div>
+            <button type="button" class="btn" id="openDataDirBtn">開啟設定資料夾</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="hk-modal-backdrop" id="hkModal" role="dialog" aria-modal="true">
+    <div class="hk-modal-card" id="hkModalCard">
+      <div class="hk-modal-title">錄製全域快捷鍵</div>
+      <div class="hk-preview-box" id="hkPreview">請按下快捷鍵組合...</div>
+      <div class="hk-hint">
+        請直接按下想要的按鍵組合（例如 Ctrl + Shift + L 或 F8）<br/>
+        <strong>點擊空白處</strong>或按 <strong>Enter</strong> 完成輸入（Esc 取消、Backspace 停用）
+      </div>
+      <div style="display:flex; justify-content:center; gap:8px; margin-top:4px;">
+        <button type="button" class="btn" id="hkCancelBtn">取消</button>
+        <button type="button" class="btn primary" id="hkConfirmBtn">完成輸入</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      let settings = {
+        oneClickMode: false,
+        defaultStatusId: "restroom",
+        hotkey: "Ctrl+Alt+L",
+        showTimer: false,
+        multiMonitor: true,
+        drift: true,
+        exitOnClick: true,
+        autoStart: false,
+        statuses: []
+      };
+      let editingIndex = -1;
+      let edBgMedia = "";
+      let edBgMediaType = "";
+
+      const oneClickMode = document.getElementById("oneClickMode");
+      const defaultStatusId = document.getElementById("defaultStatusId");
+      const hotkeyBtn = document.getElementById("hotkeyBtn");
+      const clearHotkeyBtn = document.getElementById("clearHotkeyBtn");
+      const hkModal = document.getElementById("hkModal");
+      const hkModalCard = document.getElementById("hkModalCard");
+      const hkPreview = document.getElementById("hkPreview");
+      const hkCancelBtn = document.getElementById("hkCancelBtn");
+      const hkConfirmBtn = document.getElementById("hkConfirmBtn");
+      let currentHotkey = "Ctrl+Alt+L";
+      let recordingHotkey = "Ctrl+Alt+L";
+      const showTimer = document.getElementById("showTimer");
+      const multiMonitor = document.getElementById("multiMonitor");
+      const drift = document.getElementById("drift");
+      const exitOnClick = document.getElementById("exitOnClick");
+      const autoStart = document.getElementById("autoStart");
+      const statusList = document.getElementById("statusList");
+      const editorCard = document.getElementById("editorCard");
+      const editorTitle = document.getElementById("editorTitle");
+      const edIcon = document.getElementById("edIcon");
+      const edBadge = document.getElementById("edBadge");
+      const edMain = document.getElementById("edMain");
+      const edTheme = document.getElementById("edTheme");
+      const edSub = document.getElementById("edSub");
+      const edMins = document.getElementById("edMins");
+      const edEnabled = document.getElementById("edEnabled");
+      const edBgLabel = document.getElementById("edBgLabel");
+      const toastEl = document.getElementById("toast");
+
+      function postNative(msg) {
+        try {
+          function dispatchSettingsMsg(msg) {
+        if (!msg) return;
+        if (msg.type === "SYNC_SETTINGS" && msg.payload) {
+          settings = msg.payload;
+          renderForm();
+          if (msg.editStatusId) openEditorById(msg.editStatusId);
+        } else if (msg.type === "BACKGROUND_PICKED") {
+          edBgMedia = msg.fileName || "";
+          edBgMediaType = msg.mediaType || "";
+          updateBgLabel();
+        } else if (msg.type === "TOAST" && msg.text) {
+          showToast(msg.text);
+        }
+      }
+      window.__onNativeMessage = dispatchSettingsMsg;
+      if (window.chrome && window.chrome.webview) {
+            window.chrome.webview.postMessage(msg);
+          } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.awayBridge) {
+            window.webkit.messageHandlers.awayBridge.postMessage(msg);
+          }
+        } catch (_) {}
+      }
+
+      function showToast(txt) {
+        toastEl.textContent = txt;
+        toastEl.classList.add("show");
+        setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabName));
+      }
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      function updateBgLabel() {
+        if (!edBgMedia) {
+          edBgLabel.textContent = "目前：預設漸層背景";
+        } else {
+          const kind = edBgMediaType === "video" ? "影片" : "圖片";
+          edBgLabel.textContent = `已匯入${kind}背景：${edBgMedia}`;
+        }
+      }
+
+      function renderForm() {
+        oneClickMode.checked = Boolean(settings.oneClickMode);
+        currentHotkey = settings.hotkey || "Ctrl+Alt+L";
+        updateHotkeyBtn();
+        showTimer.checked = Boolean(settings.showTimer);
+        multiMonitor.checked = settings.multiMonitor !== false;
+        drift.checked = settings.drift !== false;
+        exitOnClick.checked = settings.exitOnClick !== false;
+        autoStart.checked = Boolean(settings.autoStart);
+
+        defaultStatusId.innerHTML = "";
+        (settings.statuses || []).forEach(s => {
+          const opt = document.createElement("option");
+          opt.value = s.id;
+          opt.textContent = `${s.icon || ""} ${s.main}`.trim();
+          defaultStatusId.appendChild(opt);
+        });
+        defaultStatusId.value = settings.defaultStatusId || (settings.statuses[0] && settings.statuses[0].id) || "restroom";
+        renderStatusList();
+      }
+
+      function renderStatusList() {
+        statusList.innerHTML = "";
+        (settings.statuses || []).forEach((s, idx) => {
+          const row = document.createElement("div");
+          row.className = "status-item";
+          const minsText = s.countdownMinutes > 0 ? `・倒數 ${s.countdownMinutes} 分` : "";
+          const bgText = s.bgMedia ? (s.bgMediaType === "video" ? "・🎬 影片背景" : "・🖼️ 圖片背景") : "";
+          const visText = s.enabled === false ? "（已隱藏）" : "";
+          row.innerHTML = `
+            <div class="status-left">
+              <span class="status-icon">${s.icon || "🚻"}</span>
+              <div class="status-meta">
+                <span class="status-name">${s.main} ${visText}</span>
+                <span class="status-sub">${s.badge || "暫離中"}｜${s.sub || ""}${minsText}${bgText}</span>
+              </div>
+            </div>
+            <div class="status-actions">
+              <button type="button" class="btn" data-act="up">▲</button>
+              <button type="button" class="btn" data-act="down">▼</button>
+              <button type="button" class="btn" data-act="edit">編輯</button>
+              <button type="button" class="btn danger" data-act="del">刪除</button>
+            </div>
+          `;
+          row.querySelector('[data-act="up"]').addEventListener("click", () => {
+            if (idx > 0) {
+              const tmp = settings.statuses[idx - 1];
+              settings.statuses[idx - 1] = settings.statuses[idx];
+              settings.statuses[idx] = tmp;
+              renderForm();
+            }
+          });
+          row.querySelector('[data-act="down"]').addEventListener("click", () => {
+            if (idx < settings.statuses.length - 1) {
+              const tmp = settings.statuses[idx + 1];
+              settings.statuses[idx + 1] = settings.statuses[idx];
+              settings.statuses[idx] = tmp;
+              renderForm();
+            }
+          });
+          row.querySelector('[data-act="edit"]').addEventListener("click", () => openEditor(idx));
+          row.querySelector('[data-act="del"]').addEventListener("click", () => {
+            if (settings.statuses.length <= 1) {
+              showToast("至少需保留一個暫離狀態");
+              return;
+            }
+            settings.statuses.splice(idx, 1);
+            if (settings.defaultStatusId === s.id) {
+              settings.defaultStatusId = settings.statuses[0].id;
+            }
+            renderForm();
+          });
+          statusList.appendChild(row);
+        });
+      }
+
+      function openEditor(idx) {
+        editingIndex = idx;
+        const item = idx >= 0 ? settings.statuses[idx] : {
+          id: "custom_" + Date.now(),
+          icon: "📌",
+          badge: "暫離中",
+          main: "",
+          sub: "馬上回來，有事請傳訊息給我",
+          theme: "yellow",
+          countdownMinutes: 0,
+          bgMedia: "",
+          bgMediaType: "",
+          enabled: true
+        };
+        editorTitle.textContent = idx >= 0 ? `編輯：${item.main}` : "新增暫離狀態";
+        edIcon.value = item.icon || "📌";
+        edBadge.value = item.badge || "暫離中";
+        edMain.value = item.main || "";
+        edTheme.value = item.theme || "yellow";
+        edSub.value = item.sub || "";
+        edMins.value = item.countdownMinutes || 0;
+        edEnabled.value = item.enabled === false ? "false" : "true";
+        edBgMedia = item.bgMedia || "";
+        edBgMediaType = item.bgMediaType || "";
+        updateBgLabel();
+        editorCard.style.display = "flex";
+        edMain.focus();
+      }
+
+      function openEditorById(statusId) {
+        if (!statusId) return;
+        switchTab("statuses");
+        const idx = (settings.statuses || []).findIndex(s => s.id === statusId);
+        if (idx >= 0) {
+          openEditor(idx);
+        }
+      }
+
+      document.getElementById("addStatusBtn").addEventListener("click", () => openEditor(-1));
+      document.getElementById("closeEditorBtn").addEventListener("click", () => { editorCard.style.display = "none"; });
+      document.getElementById("pickBgBtn").addEventListener("click", () => postNative({ type: "PICK_BACKGROUND" }));
+      document.getElementById("clearBgBtn").addEventListener("click", () => {
+        edBgMedia = "";
+        edBgMediaType = "";
+        updateBgLabel();
+      });
+
+      function collectAndSave(launchAfter) {
+        settings.oneClickMode = oneClickMode.checked;
+        settings.defaultStatusId = defaultStatusId.value;
+        settings.hotkey = currentHotkey;
+        settings.showTimer = showTimer.checked;
+        settings.multiMonitor = multiMonitor.checked;
+        settings.drift = drift.checked;
+        settings.exitOnClick = exitOnClick.checked;
+        settings.autoStart = autoStart.checked;
+        postNative({ type: "SAVE_SETTINGS", payload: settings, launchAfter: Boolean(launchAfter) });
+        showToast("設定已儲存");
+      }
+
+      document.getElementById("applyEditBtn").addEventListener("click", () => {
+        const mainVal = edMain.value.trim();
+        if (!mainVal) {
+          showToast("請輸入主標題文字");
+          return;
+        }
+        const existing = editingIndex >= 0 ? settings.statuses[editingIndex] : { id: "custom_" + Date.now() };
+        const chosenIcon = edIcon.value.trim() || "📌";
+        const updated = Object.assign({}, existing, {
+          icon: chosenIcon,
+          svgKey: (existing.icon === chosenIcon) ? (existing.svgKey || "") : "",
+          badge: edBadge.value.trim() || "暫離中",
+          main: mainVal,
+          sub: edSub.value.trim() || "馬上回來",
+          theme: edTheme.value || "yellow",
+          countdownMinutes: Math.max(0, parseInt(edMins.value || "0", 10) || 0),
+          bgMedia: edBgMedia,
+          bgMediaType: edBgMediaType,
+          enabled: edEnabled.value === "true"
+        });
+        if (editingIndex >= 0) {
+          settings.statuses[editingIndex] = updated;
+        } else {
+          settings.statuses.push(updated);
+        }
+        editorCard.style.display = "none";
+        renderForm();
+        collectAndSave(false);
+      });
+
+
+      function formatHotkeyLabel(hk) {
+        if (!hk || hk === "None") return "未設定（已停用）";
+        return hk.split("+").join(" + ");
+      }
+
+      function updateHotkeyBtn() {
+        hotkeyBtn.textContent = formatHotkeyLabel(currentHotkey);
+      }
+
+      function openHotkeyModal() {
+        recordingHotkey = currentHotkey;
+        hkPreview.textContent = currentHotkey && currentHotkey !== "None"
+          ? formatHotkeyLabel(currentHotkey)
+          : "請按下快捷鍵組合...";
+        hkModal.classList.add("open");
+      }
+
+      function closeHotkeyModal(commit) {
+        if (commit) {
+          currentHotkey = recordingHotkey || "None";
+          updateHotkeyBtn();
+          collectAndSave(false);
+        }
+        hkModal.classList.remove("open");
+      }
+
+      hotkeyBtn.addEventListener("click", openHotkeyModal);
+      clearHotkeyBtn.addEventListener("click", () => {
+        currentHotkey = "None";
+        updateHotkeyBtn();
+        collectAndSave(false);
+      });
+
+      hkCancelBtn.addEventListener("click", () => closeHotkeyModal(false));
+      hkConfirmBtn.addEventListener("click", () => closeHotkeyModal(true));
+      hkModal.addEventListener("click", (e) => {
+        if (!hkModalCard.contains(e.target)) {
+          closeHotkeyModal(true);
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!hkModal.classList.contains("open")) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (e.key === "Escape") {
+          closeHotkeyModal(false);
+          return;
+        }
+        if (e.key === "Enter") {
+          closeHotkeyModal(true);
+          return;
+        }
+        if (e.key === "Backspace" || e.key === "Delete") {
+          recordingHotkey = "None";
+          hkPreview.textContent = "已清除（停用）";
+          return;
+        }
+
+        const modKeys = ["Control", "Shift", "Alt", "Meta"];
+        const parts = [];
+        if (e.ctrlKey) parts.push("Ctrl");
+        if (e.altKey) parts.push("Alt");
+        if (e.shiftKey) parts.push("Shift");
+
+        if (modKeys.includes(e.key)) {
+          hkPreview.textContent = parts.length ? (parts.join(" + ") + " + ...") : "請按下快捷鍵組合...";
+          return;
+        }
+
+        let mainKey = "";
+        if (e.key === " ") mainKey = "Space";
+        else if (/^F([1-9]|1[0-2])$/i.test(e.key)) mainKey = e.key.toUpperCase();
+        else if (e.key.length === 1 && /[a-z0-9]/i.test(e.key)) mainKey = e.key.toUpperCase();
+        else if (e.code && e.code.startsWith("Key")) mainKey = e.code.slice(3).toUpperCase();
+        else if (e.code && e.code.startsWith("Digit")) mainKey = e.code.slice(5);
+
+        if (!mainKey) return;
+        if (parts.length === 0 && !mainKey.startsWith("F")) {
+          hkPreview.textContent = "建議搭配 Ctrl / Alt / Shift（或單按 F1–F12）";
+          return;
+        }
+
+        parts.push(mainKey);
+        recordingHotkey = parts.join("+");
+        hkPreview.textContent = formatHotkeyLabel(recordingHotkey);
+      }, true);
+
+      document.getElementById("saveBtn").addEventListener("click", () => collectAndSave(false));
+      document.getElementById("testAwayBtn").addEventListener("click", () => collectAndSave(true));
+      document.getElementById("createDesktopShortcutBtn").addEventListener("click", () => postNative({ type: "CREATE_SHORTCUT", target: "desktop" }));
+      document.getElementById("createStartShortcutBtn").addEventListener("click", () => postNative({ type: "CREATE_SHORTCUT", target: "startmenu" }));
+      document.getElementById("openDataDirBtn").addEventListener("click", () => postNative({ type: "OPEN_DATA_DIR" }));
+
+      (function setupEmojiPicker() {
+        const inp = document.getElementById("edIcon");
+        const box = document.getElementById("edEmojiPicker");
+        if (!inp || !box) return;
+        const grid = box.querySelector(".emoji-grid");
+        ["🚻","🚽","🧻","🧼","🍱","🍜","☕","🧋","💧","🍎","📋","💼","📞","💬","💻","🎧","🚶","🏃","📦","🚗","🏥","🏠","😴","⏰","📌","✏️","✨","🔥"].forEach(em => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "emoji-cell";
+          b.textContent = em;
+          b.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            inp.value = em;
+            box.classList.remove("open");
+          });
+          grid.appendChild(b);
+        });
+        inp.addEventListener("focus", () => box.classList.add("open"));
+        inp.addEventListener("click", (ev) => { ev.stopPropagation(); box.classList.add("open"); });
+        document.addEventListener("click", (ev) => {
+          if (!box.contains(ev.target) && ev.target !== inp) box.classList.remove("open");
+        });
+      })();
+
+      function dispatchSettingsMsg(msg) {
+        if (!msg) return;
+        if (msg.type === "SYNC_SETTINGS" && msg.payload) {
+          settings = msg.payload;
+          renderForm();
+          if (msg.editStatusId) openEditorById(msg.editStatusId);
+        } else if (msg.type === "BACKGROUND_PICKED") {
+          edBgMedia = msg.fileName || "";
+          edBgMediaType = msg.mediaType || "";
+          updateBgLabel();
+        } else if (msg.type === "TOAST" && msg.text) {
+          showToast(msg.text);
+        }
+      }
+      window.__onNativeMessage = dispatchSettingsMsg;
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener("message", (event) => {
+          const msg = event.data;
+          if (!msg) return;
+          if (msg.type === "SYNC_SETTINGS" && msg.payload) {
+            settings = msg.payload;
+            renderForm();
+            if (msg.editStatusId) openEditorById(msg.editStatusId);
+          } else if (msg.type === "BACKGROUND_PICKED") {
+            edBgMedia = msg.fileName || "";
+            edBgMediaType = msg.mediaType || "";
+            updateBgLabel();
+          } else if (msg.type === "TOAST" && msg.text) {
+            showToast(msg.text);
+          }
+        });
+      }
+
+      postNative({ type: "SETTINGS_READY" });
+    })();
+  </script>
+</body>
+</html>

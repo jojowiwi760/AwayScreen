@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>快速暫離選單</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+      background: #12151c; color: #f3f4f6;
+      user-select: none;
+    }
+    .shell {
+      position: relative;
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column;
+      border: 1px solid rgba(255, 212, 0, 0.28);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #171b24 0%, #101319 100%);
+      padding: 14px;
+      gap: 10px;
+    }
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px;
+      font-weight: 800; font-size: 15px; color: #ffd400;
+    }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: #ffd400; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 6px 10px; border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e5e7eb; font-family: inherit; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s ease;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      overflow-y: auto;
+      padding: 2px 3px 4px 2px;
+      align-content: start;
+    }
+    .tile {
+      position: relative;
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 12px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #f9fafb; cursor: pointer; text-align: left;
+      font-family: inherit;
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      touch-action: none;
+    }
+    .tile:hover {
+      background: rgba(255, 212, 0, 0.14);
+      border-color: rgba(255, 212, 0, 0.55);
+    }
+    .tile.default-tile {
+      border-color: rgba(255, 212, 0, 0.55);
+      background: rgba(255, 212, 0, 0.09);
+    }
+    .tile.drag-placeholder {
+      opacity: 0.22;
+      border: 1.5px dashed rgba(255, 212, 0, 0.65);
+      background: rgba(255, 212, 0, 0.06);
+      box-shadow: none;
+    }
+    .drag-ghost {
+      position: fixed;
+      z-index: 999;
+      pointer-events: none;
+      margin: 0;
+      background: rgba(30, 36, 48, 0.96);
+      border: 1.5px solid #ffd400;
+      box-shadow: 0 18px 38px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(255, 212, 0, 0.35);
+      transform: scale(1.05);
+      cursor: grabbing;
+    }
+    .oneclick-tag {
+      position: absolute; top: 5px; right: 7px;
+      font-size: 10px; font-weight: 800; color: #111318;
+      background: #ffd400; padding: 1px 6px; border-radius: 999px;
+    }
+    .tile-icon { font-size: 26px; line-height: 1; flex-shrink: 0; }
+    .tile-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .tile-title { font-size: 14px; font-weight: 800; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile-meta { font-size: 11px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .footer {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: #9ca3af;
+      padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .custom-panel { display: none; flex-direction: column; gap: 10px; flex: 1; }
+    .custom-panel.open { display: flex; }
+    .grid.hidden { display: none; }
+    .field { display: flex; flex-direction: column; gap: 4px; position: relative; }
+    .field label { font-size: 12px; color: #9ca3af; font-weight: 600; }
+    .field input {
+      padding: 8px 10px; border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #0b0d12; color: #fff; font-family: inherit; font-size: 13px;
+    }
+    .field input:focus { outline: none; border-color: #ffd400; }
+    .btn-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
+    .btn-primary {
+      padding: 8px 16px; border-radius: 8px; border: none;
+      background: #ffd400; color: #111318; font-family: inherit;
+      font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .emoji-wrap { position: relative; }
+    .emoji-picker {
+      display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 100;
+      width: 268px; padding: 10px; border-radius: 12px;
+      background: #1c212c; border: 1px solid rgba(255, 212, 0, 0.45);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+      flex-direction: column; gap: 8px;
+    }
+    .emoji-picker.open { display: flex; }
+    .emoji-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .emoji-cell {
+      height: 32px; display: flex; align-items: center; justify-content: center;
+      border-radius: 7px; border: none; background: rgba(255, 255, 255, 0.05);
+      font-size: 18px; cursor: pointer;
+    }
+    .emoji-cell:hover { background: rgba(255, 212, 0, 0.25); }
+    .emoji-tip { font-size: 11px; color: #9ca3af; text-align: center; }
+
+    /* Context Menu */
+    .ctx-menu {
+      position: fixed; z-index: 120; min-width: 178px;
+      background: #1c212c; border: 1px solid rgba(255, 212, 0, 0.4);
+      border-radius: 11px; padding: 5px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      display: none; flex-direction: column; gap: 2px;
+    }
+    .ctx-menu.open { display: flex; }
+    .ctx-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 7px; border: none;
+      background: transparent; color: #f3f4f6; font-family: inherit;
+      font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer;
+    }
+    .ctx-item:hover { background: rgba(255, 212, 0, 0.18); color: #ffd400; }
+    .ctx-item.danger { color: #fca5a5; }
+    .ctx-item.danger:hover { background: rgba(239, 68, 68, 0.18); color: #fecaca; }
+    .toast {
+      position: fixed; bottom: 38px; left: 50%; transform: translateX(-50%);
+      background: #ffd400; color: #111318; padding: 5px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 130;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="header">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>暫離螢幕保護</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="settingsBtn" title="開啟詳細設定">⚙️ 詳細設定</button>
+        <button type="button" class="icon-btn" id="closeBtn" title="隱藏選單">✕</button>
+      </div>
+    </div>
+
+    <div class="grid" id="statusGrid"></div>
+
+    <div class="custom-panel" id="customPanel">
+      <div style="display:grid; grid-template-columns: 96px 1fr; gap:8px;">
+        <div class="field emoji-wrap">
+          <label for="cIcon">圖示</label>
+          <input id="cIcon" type="text" maxlength="4" value="✏️" style="text-align:center;" />
+          <div class="emoji-picker" id="qmEmojiPicker">
+            <div class="emoji-grid"></div>
+            <div class="emoji-tip">點選圖示，或按系統快捷鍵輸入更多</div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cBadge">上方標籤</label>
+          <input id="cBadge" type="text" maxlength="16" value="暫離中" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="cMain">超大主標題</label>
+        <input id="cMain" type="text" maxlength="14" placeholder="例如：去領包裹" />
+      </div>
+      <div class="field">
+        <label for="cSub">補充說明</label>
+        <input id="cSub" type="text" maxlength="40" value="馬上回來，有事請傳訊息" />
+      </div>
+      <div class="field">
+        <label for="cMins">預計返回分鐘數（0 = 不倒數）</label>
+        <input id="cMins" type="number" min="0" max="480" value="0" />
+      </div>
+      <div class="btn-row">
+        <button type="button" class="icon-btn" id="cancelCustomBtn">返回</button>
+        <button type="button" class="btn-primary" id="applyCustomBtn">立即暫離</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span id="modeHint">右鍵可編輯/設預設・長按 0.2 秒即可拖曳排序</span>
+      <span id="hotkeyHint"></span>
+    </div>
+  </div>
+
+  <div class="ctx-menu" id="ctxMenu" role="menu">
+    <button type="button" class="ctx-item" id="ctxEdit">✏️ 編輯此項目</button>
+    <button type="button" class="ctx-item" id="ctxOneClick">⚡ 設為一鍵開啟預設</button>
+    <button type="button" class="ctx-item danger" id="ctxDelete">🗑️ 刪除此項目</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      let settings = {
+        oneClickMode: false,
+        defaultStatusId: "restroom",
+        hotkey: "Ctrl+Alt+L",
+        statuses: []
+      };
+
+      const statusGrid = document.getElementById("statusGrid");
+      const customPanel = document.getElementById("customPanel");
+      const settingsBtn = document.getElementById("settingsBtn");
+      const closeBtn = document.getElementById("closeBtn");
+      const modeHint = document.getElementById("modeHint");
+      const hotkeyHint = document.getElementById("hotkeyHint");
+      const cIcon = document.getElementById("cIcon");
+      const cBadge = document.getElementById("cBadge");
+      const cMain = document.getElementById("cMain");
+      const cSub = document.getElementById("cSub");
+      const cMins = document.getElementById("cMins");
+      const cancelCustomBtn = document.getElementById("cancelCustomBtn");
+      const applyCustomBtn = document.getElementById("applyCustomBtn");
+      const ctxMenu = document.getElementById("ctxMenu");
+      const ctxEdit = document.getElementById("ctxEdit");
+      const ctxOneClick = document.getElementById("ctxOneClick");
+      const ctxDelete = document.getElementById("ctxDelete");
+      const toastEl = document.getElementById("toast");
+
+      let ctxTargetId = null;
+      let holdTimer = null;
+      let dragPlaceholder = null;
+      let dragGhost = null;
+      let dragOffsetX = 0, dragOffsetY = 0;
+      let lastFlipAt = 0;
+      let suppressClick = false;
+      let startX = 0, startY = 0;
+
+      function postNative(msg) {
+        try {
+          function dispatchMenuMsg(msg) {
+        if (msg && msg.type === "SYNC_SETTINGS" && msg.payload) {
+          settings = msg.payload;
+          render();
+        }
+      }
+      window.__onNativeMessage = dispatchMenuMsg;
+      if (window.chrome && window.chrome.webview) {
+            window.chrome.webview.postMessage(msg);
+          } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.awayBridge) {
+            window.webkit.messageHandlers.awayBridge.postMessage(msg);
+          }
+        } catch (_) {}
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        setTimeout(() => toastEl.classList.remove("show"), 1800);
+      }
+
+      function closeCtxMenu() {
+        ctxMenu.classList.remove("open");
+        ctxTargetId = null;
+      }
+
+      function flipReorder(dragEl, targetEl) {
+        if (!dragEl || !targetEl || dragEl === targetEl) return;
+        const now = performance.now();
+        if (now - lastFlipAt < 85) return;
+        lastFlipAt = now;
+
+        const children = Array.from(statusGrid.querySelectorAll(".draggable-tile"));
+        const firstRects = new Map();
+        children.forEach(el => firstRects.set(el, el.getBoundingClientRect()));
+
+        const dragIdx = children.indexOf(dragEl);
+        const targetIdx = children.indexOf(targetEl);
+        if (dragIdx < 0 || targetIdx < 0) return;
+
+        if (dragIdx < targetIdx) {
+          statusGrid.insertBefore(dragEl, targetEl.nextSibling);
+        } else {
+          statusGrid.insertBefore(dragEl, targetEl);
+        }
+
+        children.forEach(el => {
+          if (el === dragEl) return;
+          const first = firstRects.get(el);
+          const last = el.getBoundingClientRect();
+          const dx = first.left - last.left;
+          const dy = first.top - last.top;
+          if (dx || dy) {
+            el.style.transition = "none";
+            el.style.transform = `translate(${dx}px, ${dy}px)`;
+            el.getBoundingClientRect();
+            el.style.transition = "transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)";
+            el.style.transform = "";
+          }
+        });
+      }
+
+      function findTargetTileAt(clientX, clientY) {
+        const tiles = Array.from(statusGrid.querySelectorAll(".draggable-tile"));
+        for (let i = 0; i < tiles.length; i++) {
+          const t = tiles[i];
+          if (t === dragPlaceholder) continue;
+          const r = t.getBoundingClientRect();
+          if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+            return t;
+          }
+        }
+        return null;
+      }
+
+      function finishDrag() {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+        if (dragGhost) {
+          dragGhost.remove();
+          dragGhost = null;
+        }
+        if (dragPlaceholder) {
+          dragPlaceholder.classList.remove("drag-placeholder");
+          dragPlaceholder = null;
+          const orderedIds = Array.from(statusGrid.querySelectorAll(".draggable-tile")).map(el => el.dataset.id);
+          postNative({ type: "REORDER_STATUSES", order: orderedIds });
+          modeHint.textContent = settings.oneClickMode
+            ? "一鍵模式已開啟・右鍵可編輯或取消預設"
+            : "右鍵可編輯/設預設・長按 0.2 秒即可拖曳排序";
+          showToast("已儲存新順序");
+          setTimeout(() => { suppressClick = false; }, 120);
+        }
+      }
+
+      function render() {
+        statusGrid.innerHTML = "";
+        const list = (settings.statuses || []).filter(s => s.enabled !== false);
+        list.forEach(item => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const isOneClickDefault = settings.oneClickMode && item.id === settings.defaultStatusId;
+          btn.className = "tile draggable-tile" + (isOneClickDefault ? " default-tile" : "");
+          btn.dataset.id = item.id;
+          const minsNote = item.countdownMinutes > 0 ? `預計 ${item.countdownMinutes} 分鐘` : (item.badge || "暫離中");
+          btn.innerHTML = `
+            ${isOneClickDefault ? '<span class="oneclick-tag">一鍵預設</span>' : ''}
+            <span class="tile-icon">${item.icon || "🚻"}</span>
+            <span class="tile-text">
+              <span class="tile-title">${item.main}</span>
+              <span class="tile-meta">${minsNote}</span>
+            </span>
+          `;
+
+          btn.addEventListener("click", () => {
+            if (suppressClick) {
+              suppressClick = false;
+              return;
+            }
+            closeCtxMenu();
+            postNative({ type: "START_AWAY", statusId: item.id });
+          });
+
+          btn.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            clearTimeout(holdTimer);
+            btn.classList.remove("holding");
+            ctxTargetId = item.id;
+            const isCurrDefault = settings.oneClickMode && settings.defaultStatusId === item.id;
+            ctxOneClick.textContent = isCurrDefault ? "❌ 取消一鍵開啟預設" : "⚡ 設為一鍵開啟預設";
+            ctxMenu.classList.add("open");
+            const mw = ctxMenu.offsetWidth || 180;
+            const mh = ctxMenu.offsetHeight || 120;
+            const x = Math.min(e.clientX, window.innerWidth - mw - 8);
+            const y = Math.min(e.clientY, window.innerHeight - mh - 8);
+            ctxMenu.style.left = Math.max(8, x) + "px";
+            ctxMenu.style.top = Math.max(8, y) + "px";
+          });
+
+          btn.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0) return;
+            closeCtxMenu();
+            startX = e.clientX;
+            startY = e.clientY;
+            clearTimeout(holdTimer);
+            holdTimer = setTimeout(() => {
+              const rect = btn.getBoundingClientRect();
+              dragOffsetX = startX - rect.left;
+              dragOffsetY = startY - rect.top;
+
+              dragGhost = btn.cloneNode(true);
+              dragGhost.classList.remove("default-tile");
+              dragGhost.classList.add("drag-ghost");
+              dragGhost.style.left = rect.left + "px";
+              dragGhost.style.top = rect.top + "px";
+              dragGhost.style.width = rect.width + "px";
+              dragGhost.style.height = rect.height + "px";
+              document.body.appendChild(dragGhost);
+
+              dragPlaceholder = btn;
+              btn.classList.add("drag-placeholder");
+              suppressClick = true;
+              modeHint.textContent = "拖曳中，放開滑鼠即儲存順序";
+            }, 200);
+          });
+
+          statusGrid.appendChild(btn);
+        });
+
+        const customTile = document.createElement("button");
+        customTile.type = "button";
+        customTile.className = "tile";
+        customTile.innerHTML = `
+          <span class="tile-icon">✏️</span>
+          <span class="tile-text">
+            <span class="tile-title">自訂內容</span>
+            <span class="tile-meta">臨時輸入文字</span>
+          </span>
+        `;
+        customTile.addEventListener("click", () => {
+          closeCtxMenu();
+          statusGrid.classList.add("hidden");
+          customPanel.classList.add("open");
+          cMain.focus();
+        });
+        statusGrid.appendChild(customTile);
+
+        modeHint.textContent = settings.oneClickMode
+          ? "一鍵模式已開啟・右鍵可編輯或取消預設"
+          : "右鍵可編輯/設預設・長按 0.2 秒即可拖曳排序";
+        hotkeyHint.textContent = settings.hotkey && settings.hotkey !== "None" ? `${settings.hotkey}` : "";
+      }
+
+      ctxEdit.addEventListener("click", () => {
+        const id = ctxTargetId;
+        closeCtxMenu();
+        if (id) postNative({ type: "OPEN_SETTINGS", editStatusId: id });
+      });
+
+      ctxOneClick.addEventListener("click", () => {
+        const id = ctxTargetId;
+        closeCtxMenu();
+        if (!id) return;
+        const isCurr = settings.oneClickMode && settings.defaultStatusId === id;
+        postNative({ type: "SET_ONE_CLICK", statusId: id, enable: !isCurr });
+        showToast(isCurr ? "已取消一鍵開啟預設" : "已設為一鍵開啟預設");
+      });
+
+      ctxDelete.addEventListener("click", () => {
+        const id = ctxTargetId;
+        closeCtxMenu();
+        if (!id) return;
+        if ((settings.statuses || []).length <= 1) {
+          showToast("至少需保留一個暫離狀態");
+          return;
+        }
+        postNative({ type: "DELETE_STATUS", statusId: id });
+        showToast("已刪除項目");
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!ctxMenu.contains(e.target)) closeCtxMenu();
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!dragPlaceholder || !dragGhost) {
+          if (holdTimer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+          }
+          return;
+        }
+        dragGhost.style.left = (e.clientX - dragOffsetX) + "px";
+        dragGhost.style.top  = (e.clientY - dragOffsetY) + "px";
+
+        const gridRect = statusGrid.getBoundingClientRect();
+        if (e.clientY < gridRect.top + 28) statusGrid.scrollTop -= 8;
+        else if (e.clientY > gridRect.bottom - 28) statusGrid.scrollTop += 8;
+
+        const targetTile = findTargetTileAt(e.clientX, e.clientY);
+        if (targetTile && targetTile !== dragPlaceholder) {
+          flipReorder(dragPlaceholder, targetTile);
+        }
+      });
+
+      window.addEventListener("pointerup", finishDrag);
+      window.addEventListener("pointercancel", finishDrag);
+      window.addEventListener("blur", finishDrag);
+
+      settingsBtn.addEventListener("click", () => postNative({ type: "OPEN_SETTINGS" }));
+      closeBtn.addEventListener("click", () => postNative({ type: "HIDE_MENU" }));
+
+      cancelCustomBtn.addEventListener("click", () => {
+        customPanel.classList.remove("open");
+        statusGrid.classList.remove("hidden");
+      });
+
+      applyCustomBtn.addEventListener("click", () => {
+        postNative({
+          type: "START_CUSTOM_AWAY",
+          payload: {
+            icon: cIcon.value.trim() || "✏️",
+            badge: cBadge.value.trim() || "暫離中",
+            main: cMain.value.trim() || "暫時離開",
+            sub: cSub.value.trim() || "馬上回來",
+            countdownMinutes: Math.max(0, parseInt(cMins.value || "0", 10) || 0)
+          }
+        });
+        customPanel.classList.remove("open");
+        statusGrid.classList.remove("hidden");
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (ctxMenu.classList.contains("open")) closeCtxMenu();
+          else if (customPanel.classList.contains("open")) cancelCustomBtn.click();
+          else postNative({ type: "HIDE_MENU" });
+        } else if (e.key === "Enter" && customPanel.classList.contains("open")) {
+          applyCustomBtn.click();
+        }
+      });
+
+      (function setupEmojiPicker() {
+        const inp = document.getElementById("cIcon");
+        const box = document.getElementById("qmEmojiPicker");
+        if (!inp || !box) return;
+        const grid = box.querySelector(".emoji-grid");
+        ["🚻","🚽","🧻","🧼","🍱","🍜","☕","🧋","💧","🍎","📋","💼","📞","💬","💻","🎧","🚶","🏃","📦","🚗","🏥","🏠","😴","⏰","📌","✏️","✨","🔥"].forEach(em => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "emoji-cell";
+          b.textContent = em;
+          b.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            inp.value = em;
+            box.classList.remove("open");
+          });
+          grid.appendChild(b);
+        });
+        inp.addEventListener("focus", () => box.classList.add("open"));
+        inp.addEventListener("click", (ev) => { ev.stopPropagation(); box.classList.add("open"); });
+        document.addEventListener("click", (ev) => {
+          if (!box.contains(ev.target) && ev.target !== inp) box.classList.remove("open");
+        });
+      })();
+
+      function dispatchMenuMsg(msg) {
+        if (msg && msg.type === "SYNC_SETTINGS" && msg.payload) {
+          settings = msg.payload;
+          render();
+        }
+      }
+      window.__onNativeMessage = dispatchMenuMsg;
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener("message", (event) => {
+          const msg = event.data;
+          if (msg && msg.type === "SYNC_SETTINGS" && msg.payload) {
+            settings = msg.payload;
+            render();
+          }
+        });
+      }
+
+      render();
+      postNative({ type: "MENU_READY" });
+    })();
+  </script>
+</body>
+</html>
